@@ -1,0 +1,40 @@
+import React from 'react'
+
+const turnEnd = ({ room }) => {
+    return (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40">
+            <div className="text-black p-6 rounded-md min-w-[380px]">
+                <h2 className="text-xl font-bold text-center">
+                    Turn End
+                </h2>
+
+                <p className="text-center mt-3">
+                    Word: <strong>{room.currentWord}</strong>
+                </p>
+
+                <div className="mt-6">
+                    <div className="flex justify-between border-b pb-2 font-semibold">
+                        <span>Player</span>
+                        <span>Score</span>
+                    </div>
+
+                    {room.players.map((player) => (
+                        <div
+                            key={player.id}
+                            className="flex justify-between py-2"
+                        >
+                            <span>
+                                {player.username}
+                                {player.isDrawer && " (Drawer)"}
+                            </span>
+
+                            <span>{player.score}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export default turnEnd

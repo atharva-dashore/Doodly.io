@@ -1,7 +1,7 @@
 import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
-import { setupSocket } from "./socket";
+import { registerSockets } from "./socket/index";
 
 const app = express();
 
@@ -18,7 +18,7 @@ app.get("/", (_, res) => {
     res.send("Server running 🚀");
 });
 
-setupSocket(io)
+registerSockets(io);
 
 httpServer.listen(5000, () => {
     console.log("Server running on http://localhost:5000");

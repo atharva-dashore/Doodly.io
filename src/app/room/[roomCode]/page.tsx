@@ -1,62 +1,87 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { socket } from "@/lib/socket";
+import Page from "@/components/Room/room";
 import { EVENTS } from "../../../../shared/event";
-import { Room } from "../../../../server/types/room";
+import { PublicRoom } from "../../../../shared/room";
+import { ChatMessage } from "../../../../shared/chat";
 
 export default function RoomPage({
     params,
 }: {
     params: Promise<{ roomCode: string }>;
 }) {
+    const router = useRouter();
     const { roomCode } = use(params);
 
-
-    //states
-    const [room, setRoom] = useState<Room | any>(null);
-
-
+    const [room, setRoom] = useState<PublicRoom | null>(null);
+    const [socketId, setSocketId] = useState<string | undefined>(
+        socket.id ?? undefined
+    );
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
 
     useEffect(() => {
+        setMessages([]);
+
         const getRoom = () => {
-            // console.log("Emitting GET_ROOM", roomCode)
-
-            socket.emit(EVENTS.GET_ROOM, {
-                roomCode,
-            });
+            socket.emit(EVENTS.GET_ROOM, { roomCode });
         };
 
-
-
-        const onRoomState = ({ room }: { room: any }) => {
-            console.log(room)
-            setRoom(room)
+        const onConnect = () => {
+            setSocketId(socket.id);
+            getRoom();
         };
 
-        const onError = (error: any) => {
+        const onRoomState = ({ room }: { room: PublicRoom }) => {
+            setRoom(room);
+        };
+
+        const onNewMessage = ({ message }: { message: ChatMessage }) => {
+            setMessages((prev) => [...prev, message]);
+        };
+
+        const onError = (error: unknown) => {
             console.log(error);
         };
 
+        const onLeftRoom = () => {
+            router.replace("/");
+        };
+
+        // A backgrounded tab can have its timers/rendering throttled by the
+        // browser; re-sync with the authoritative server state as soon as the
+        // tab becomes visible again instead of waiting on a stale render.
+        const onVisibilityChange = () => {
+            if (document.visibilityState === "visible" && socket.connected) {
+                getRoom();
+            }
+        };
+
+        socket.on("connect", onConnect);
         socket.on(EVENTS.ROOM_STATE, onRoomState);
+        socket.on(EVENTS.NEW_MESSAGE, onNewMessage);
+        socket.on(EVENTS.ERROR, onError);
+        socket.on(EVENTS.LEFT_ROOM, onLeftRoom);
+        document.addEventListener("visibilitychange", onVisibilityChange);
 
         socket.connect();
 
         if (socket.connected) {
+            setSocketId(socket.id);
             getRoom();
-        } else {
-            socket.on("connect", getRoom);
         }
-        socket.on(EVENTS.ERROR, onError);
 
         return () => {
-            socket.off("connect", getRoom);
+            socket.off("connect", onConnect);
             socket.off(EVENTS.ROOM_STATE, onRoomState);
+            socket.off(EVENTS.NEW_MESSAGE, onNewMessage);
             socket.off(EVENTS.ERROR, onError);
+            socket.off(EVENTS.LEFT_ROOM, onLeftRoom);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
         };
-    }, [roomCode]);
-
-
+    }, [roomCode, router]);
 
     const toggleReady = () => {
         socket.emit(EVENTS.TOGGLE_READY, {
@@ -66,48 +91,35 @@ export default function RoomPage({
     };
 
     const startGame = () => {
-        socket.emit(EVENTS.START_GAME, {
-            roomCode,
-        });
+        socket.emit(EVENTS.START_GAME, { roomCode });
     };
 
+    const selectWord = (word: string) => {
+        socket.emit(EVENTS.SELECT_WORD, { roomCode, word });
+    };
 
+    const leaveRoom = () => {
+        socket.emit(EVENTS.LEAVE_ROOM, { roomCode });
+    };
+
+    const sendMessage = (message: string) => {
+        socket.emit(EVENTS.SEND_MESSAGE, { roomCode, message });
+    };
+
+    if (!room) {
+        return <>Loading...</>;
+    }
 
     return (
-        <div>
-            <h1>Room: {roomCode}</h1>
-
-            {!room ? (
-                <p>Loading...</p>
-            ) : (
-                <>
-                    <p>Players: {room.players.length}</p>
-
-                    {room.players.map((player: any) => (
-                        <div key={player.id}>
-                            {player.isHost && "👑 "}
-                            {player.username}
-
-                            {" - "}
-
-                            {player.isReady ? "🟢 Ready" : "🔴 Not Ready"}
-                        </div>
-                    ))}
-
-                    <button onClick={toggleReady}>
-                        Ready
-                    </button> <br />
-
-                    <button onClick={startGame}>
-                        Start Game
-                    </button>
-
-                    <p>
-                        Game Started: {room.isGameStarted ? "✅ Yes" : "❌ No"}
-                    </p>
-
-                </>
-            )}
-        </div>
+        <Page
+            room={room}
+            socketId={socketId}
+            onReady={toggleReady}
+            onStart={startGame}
+            onLeave={leaveRoom}
+            onSelectWord={selectWord}
+            messages={messages}
+            onSendMessage={sendMessage}
+        />
     );
 }

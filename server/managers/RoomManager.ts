@@ -4,9 +4,13 @@ import { Room } from "../types/room";
 import { generateRoomCode } from "../utils/generateRoomCode";
 import { ROOM_ERRORS } from "../../shared/error";
 import { GAME_CONFIG } from "../../shared/game";
+import { isGameInProgress } from "../../shared/gameState";
+import { createInitialGameFields } from "../utils/gameDefaults";
 
 export class RoomManager {
     private rooms = new Map<string, Room>();
+
+    private playerRooms = new Map<string, string>();
 
     toggleReady(
         roomCode: string,
@@ -55,15 +59,16 @@ export class RoomManager {
             roomCode,
             hostSocketId: host.id,
             players: new Map([[hostPlayer.id, hostPlayer]]),
-            isGameStarted: false,
-            currentRound: 1,
-            maxRounds: GAME_CONFIG.MAX_ROUNDS,
+            maxPlayers: GAME_CONFIG.MAX_PLAYERS,
+            allowMidGameJoin: true,
             createdAt: new Date(),
+            ...createInitialGameFields(),
         };
 
         this.rooms.set(roomCode, room);
+        this.playerRooms.set(host.id, room.roomCode);
 
-        console.log([...this.rooms.keys()])
+        // console.log([...this.rooms.keys()])
 
         return room;
     }
@@ -117,11 +122,28 @@ export class RoomManager {
         };
 
         room.players.set(newPlayer.id, newPlayer);
+        this.playerRooms.set(player.id, room.roomCode);
 
         return {
             success: true,
             data: room,
         };
+    }
+
+
+    quickJoin(): Room | null {
+        for (const room of this.rooms.values()) {
+            if (room.players.size >= room.maxPlayers) continue;
+
+            if (
+                room.gameState === "LOBBY" ||
+                (isGameInProgress(room.gameState) && room.allowMidGameJoin)
+            ) {
+                return room;
+            }
+        }
+
+        return null;
     }
 
 
@@ -163,7 +185,12 @@ export class RoomManager {
             };
         }
 
-        room.isGameStarted = true;
+        if (room.isGameStarted) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.GAME_ALREADY_STARTED,
+            };
+        }
 
         return {
             success: true,
@@ -171,6 +198,65 @@ export class RoomManager {
         };
     }
 
+
+    leaveRoom(roomCode: string, socketId: string): Result<Room | null> {
+        const room = this.rooms.get(roomCode);
+
+        if (!room) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.ROOM_NOT_FOUND,
+            };
+        }
+
+        const player = room.players.get(socketId);
+
+        if (!player) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.PLAYER_NOT_FOUND,
+            };
+        }
+
+        const wasHost = player.isHost;
+
+        // Remove player
+        room.players.delete(socketId);
+        this.playerRooms.delete(socketId);
+        console.log("player removed")
+
+        // Delete room if empty
+        if (room.players.size === 0) {
+            this.rooms.delete(roomCode);
+            console.log("Room Deleted")
+
+            return {
+                success: true,
+                data: null,
+            };
+        }
+
+        // Promote a new host if needed
+        if (wasHost) {
+            const newHost = room.players.values().next().value;
+
+            if (newHost) {
+                newHost.isHost = true;
+                room.hostSocketId = newHost.id;
+                console.log("Neww Host: ", newHost.id)
+            }
+        }
+
+        return {
+            success: true,
+            data: room,
+        };
+    }
+
+
+    getPlayerRoom(socketId: string) {
+        return this.playerRooms.get(socketId);
+    }
 
 
 }

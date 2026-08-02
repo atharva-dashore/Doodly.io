@@ -1,3 +1,4 @@
+import { GameState } from "../../shared/gameState";
 import { Player } from "./player";
 
 export interface Room {
@@ -5,14 +6,29 @@ export interface Room {
     hostSocketId: string;
 
     players: Map<string, Player>;
+    maxPlayers: number;
+    allowMidGameJoin: boolean;
+
+    createdAt: Date;
 
     isGameStarted: boolean;
-
-    currentDrawerSocketId?: string;
-    currentWord?: string;
+    gameState: GameState;
 
     currentRound: number;
     maxRounds: number;
 
-    createdAt: Date;
+    currentTurn: number;
+    currentDrawerIndex: number;
+    currentDrawerId?: string;
+    drawerOrder: string[];
+
+    currentWord?: string;
+    wordOptions: string[];
+
+    guessedPlayerIds: Set<string>;
+
+    turnDuration: number;
+    wordSelectionDuration: number;
+    remainingTime: number;
+    phaseEndsAt: number | null;
 }
