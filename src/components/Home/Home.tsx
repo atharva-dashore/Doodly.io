@@ -118,7 +118,7 @@ export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onD
                                         transition={{ duration: 0.7, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
                                         className="flex items-end"
                                     >
-                                        <Image src="/skribbl.png" alt="Skribbl" width={500} height={300} draggable="false" priority className="w-[220px] sm:w-[280px] md:w-[360px] lg:w-[420px] xl:w-[500px] h-auto" />
+                                        <Image src="/doodly.png" alt="doodle" width={500} height={300} draggable="false" priority className="w-[220px] sm:w-[280px] md:w-[360px] lg:w-[420px] xl:w-[500px] h-auto" />
                                         <Image src="/io.png" alt="Skribbl" width={65} height={300} draggable="false" priority className="w-[29px] sm:w-[36px] md:w-[47px] lg:w-[55px] xl:w-[65px] h-auto self-end" />
                                     </motion.div>
                                     <div>

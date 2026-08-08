@@ -1,7 +1,11 @@
 import { raleway600 } from '@/lib/fonts'
 import React from 'react'
 
-const lobbyBanner = ({ isHost }) => {
+type LobbyBannerProps = {
+    isHost: boolean;
+};
+
+const lobbyBanner = ({ isHost }: LobbyBannerProps) => {
     if (isHost) return null;
 
     return (

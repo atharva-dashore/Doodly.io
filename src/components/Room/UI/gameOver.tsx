@@ -1,6 +1,11 @@
 import React from 'react'
+import { PublicRoom } from '../../../../shared/room'
 
-const gameOver = ({ room }) => {
+type GameOverProps = {
+    room: PublicRoom;
+};
+
+const gameOver = ({ room }: GameOverProps) => {
     return (
 
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4">
