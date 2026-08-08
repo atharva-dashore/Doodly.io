@@ -3,6 +3,7 @@ import { Bungee, Raleway, Jersey_25, Oswald } from "next/font/google";
 export const bungee = Bungee({
   subsets: ["latin"],
   weight: ["400"],
+  variable: "--font-bungee",
 });
 
 export const raleway = Raleway({

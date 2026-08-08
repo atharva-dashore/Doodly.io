@@ -21,10 +21,11 @@ import WordSelectionWaiting from "./UI/wordSelectionWaiting";
 import LobbyBanner from "./UI/lobbyBanner";
 import TurnEnd from "./UI/turnEnd";
 import GameOver from "./UI/gameOver";
+import Toast from "../components/toast";
 
 // Third-party / assets
 import Image from "next/image";
-import { Files, Settings, Share2 } from "lucide-react";
+import { Files, Settings, Share2, Users, MessageSquare } from "lucide-react";
 
 // Fonts
 import { oswald, raleway, raleway600 } from "@/lib/fonts";
@@ -47,6 +48,8 @@ type RoomProps = {
     onSelectWord: (word: string) => void;
     messages: ChatMessage[];
     onSendMessage: (message: string) => void;
+    error?: string | null;
+    onDismissError?: () => void;
 };
 
 // ============================================================================
@@ -102,6 +105,8 @@ const RoomPage = ({
     onSelectWord,
     messages,
     onSendMessage,
+    error,
+    onDismissError,
 }: RoomProps) => {
     // ---- Derived state -----------------------------------------------------
     const isDrawer = socketId === room.currentDrawerId;
@@ -110,6 +115,18 @@ const RoomPage = ({
 
     // ---- Local state: countdown timer --------------------------------------
     const [timeLeft, setTimeLeft] = useState(room.remainingTime);
+
+    // ---- Local state: mobile/tablet panel drawers --------------------------
+    const [isPlayersOpen, setIsPlayersOpen] = useState(false);
+    const [isChatOpen, setIsChatOpen] = useState(false);
+
+    // Auto-dismiss the error toast after a few seconds, same as Home's.
+    useEffect(() => {
+        if (!error) return;
+
+        const timeout = setTimeout(() => onDismissError?.(), 4000);
+        return () => clearTimeout(timeout);
+    }, [error, onDismissError]);
 
     // Keep the displayed countdown in sync with the server-provided
     // phase end timestamp, ticking down every 250ms for smooth updates.
@@ -152,7 +169,7 @@ const RoomPage = ({
     return (
         <BlueprintBackground>
             <BlueprintFrame>
-                <div className="relative h-[calc(100vh-32px)] px-4 flex flex-col">
+                <div className="relative h-[calc(100vh-32px)] overflow-hidden px-2 sm:px-4 flex flex-col">
 
                     {/* ================================================== */}
                     {/* Decorative corner/edge images                      */}
@@ -179,7 +196,7 @@ const RoomPage = ({
                         width={140}
                         height={150}
                         draggable={false}
-                        className="hidden lg:block absolute bottom-0 left-0 pointer-events-none select-none"
+                        className="hidden lg:block absolute bottom-0 left-0 pointer-events-none select-none z-1"
                     />
                     <Image
                         src="/pencil.png"
@@ -193,52 +210,85 @@ const RoomPage = ({
                     {/* ================================================== */}
                     {/* Top bar: round progress / word display / timer     */}
                     {/* ================================================== */}
-                    <div className="border- border-fuchsia-500 p-4 flex items-center justify-around">
-
-                        {/* Round progress indicator */}
-                        <div>
-                            <RoundProgress
-                                currentRound={room.currentRound}
-                                totalRounds={room.maxRounds}
-                            />
-                        </div>
+                    <div className="border- border-fuchsia-500 px-2 py-1.5 min-[600px]:p-2.5 min-[900px]:p-4 flex flex-col min-[600px]:flex-row items-center justify-center min-[600px]:justify-around gap-3 min-[600px]:gap-x-6 min-[600px]:gap-y-2">
 
                         {/* Word / lobby label */}
-                        <div className="border-0 flex flex-col items-center">
-                            <div className={`text-2xl tracking-wide ${oswald.className}`}>
+                        <div className="border-0 flex flex-col items-center shrink-0 min-[600px]:order-2">
+                            <div className={`text-sm min-[440px]:text-base min-[600px]:text-lg min-[900px]:text-xl xl:text-2xl tracking-wide ${oswald.className}`}>
                                 {room.gameState === GAME_STATE.LOBBY
                                     ? "Lobby"
                                     : "Word"}
                             </div>
-                            <div className="text-4xl tracking-wider">
+                            <div className="text-2xl min-[600px]:text-2xl min-[900px]:text-3xl xl:text-4xl tracking-wider">
                                 {getWordDisplay(room, isDrawer)}
                             </div>
-                            <Image src="/dash.png" alt="dash" width={220} height={24} />
+                            <Image src="/dash.png" alt="dash" width={220} height={24} className="block w-[110px] min-[440px]:w-[130px] min-[600px]:w-[150px] min-[900px]:w-[220px] h-auto" />
                         </div>
 
-                        {/* Countdown timer */}
-                        <div>
-                            <Timer
-                                timeLeft={timeLeft}
-                                totalTime={getPhaseDuration(room)}
-                            />
+                        {/* Round + Timer: one compact row on mobile, dissolves back into
+                            the header's main row (via display:contents) at >=600px so the
+                            two can flank the word block exactly as in the tablet/desktop layout */}
+                        <div className="flex flex-row flex-wrap items-start justify-center gap-x-4 gap-y-2 min-[600px]:contents">
+                            {/* Round progress indicator */}
+                            <div className="shrink-0 min-[600px]:order-1">
+                                <RoundProgress
+                                    currentRound={room.currentRound}
+                                    totalRounds={room.maxRounds}
+                                />
+                            </div>
+
+                            {/* Countdown timer */}
+                            <div className="shrink-0 min-[600px]:order-3">
+                                <Timer
+                                    timeLeft={timeLeft}
+                                    totalTime={getPhaseDuration(room)}
+                                />
+                            </div>
                         </div>
                     </div>
 
                     {/* ================================================== */}
                     {/* Main game area: players / draw canvas / chat       */}
                     {/* ================================================== */}
-                    <div className="border- border-black flex-1 min-h-0 flex p-2 relative">
+                    <div className="flex-1 min-h-0 flex p-1 sm:p-2 gap-1 sm:gap-2 relative">
                         {/* Left panel: player list */}
-                        <PlayersPanel players={room.players} isLobby={isLobby} />
+                        <PlayersPanel
+                            players={room.players}
+                            isLobby={isLobby}
+                            currentSocketId={socketId}
+                            onReady={onReady}
+                            isHost={isHost}
+                            onStart={onStart}
+                            isOpen={isPlayersOpen}
+                            onClose={() => setIsPlayersOpen(false)}
+                        />
 
                         {/* Center: drawing canvas + lobby overlay + word selection overlay */}
-                        <div className="flex-1 relative flex items-center justify-center">
+                        <div className="flex-1 relative flex items-center justify-center min-w-0">
+
+                            {/* Mobile/tablet panel toggles */}
+                            <button
+                                type="button"
+                                onClick={() => setIsPlayersOpen(true)}
+                                aria-label="Show players"
+                                className="lg:hidden absolute left-1 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/45"
+                            >
+                                <Users size={18} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setIsChatOpen(true)}
+                                aria-label="Show chat"
+                                className="lg:hidden absolute right-1 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/45"
+                            >
+                                <MessageSquare size={18} />
+                            </button>
+
                             <DrawArea roomCode={room.roomCode} canDraw={canDraw} currentTurn={room.currentTurn} />
 
                             {/* Lobby controls overlay directly over canvas */}
                             {isLobby && (
-                                <LobbyBanner onReady={onReady} onStart={onStart} isHost={isHost} />
+                                <LobbyBanner isHost={isHost} />
                             )}
 
                             {/* Word selection overlay */}
@@ -268,22 +318,27 @@ const RoomPage = ({
                         </div>
 
                         {/* Right panel: chat */}
-                        <ChatArea messages={messages} onSendMessage={onSendMessage} />
+                        <ChatArea
+                            messages={messages}
+                            onSendMessage={onSendMessage}
+                            isOpen={isChatOpen}
+                            onClose={() => setIsChatOpen(false)}
+                        />
                     </div>
 
                     {/* ================================================== */}
                     {/* Footer: room code / leave room / share & settings  */}
                     {/* ================================================== */}
                     <div
-                        className={`border-t border-white/45 m-2 ${raleway.className} p-3 w-[80%] self-center flex items-center justify-between`}
+                        className={`border-t border-white/45 m-1 sm:m-2 ${raleway.className} p-2 sm:p-3 w-full sm:w-[90%] lg:w-[80%] self-center flex flex-wrap items-center justify-between gap-x-5 gap-y-3 sm:gap-3`}
                     >
                         {/* Room code + copy icon */}
-                        <div className="flex gap-4 text-sm items-center">
-                            <p>ROOM CODE:</p>
+                        <div className="flex gap-2 sm:gap-4 text-xs sm:text-sm items-center">
+                            <p className="hidden lg:block">ROOM CODE:</p>
+                            <p className="lg:hidden">CODE:</p>
                             <p>{room.roomCode}</p>
                             <Files
-                                size={25}
-                                className="hover:bg-white/10 transition-all p-1 cursor-pointer"
+                                className="hover:bg-white/10 transition-all p-1 cursor-pointer w-5 h-5 sm:w-6 sm:h-6"
                             />
                         </div>
 
@@ -291,24 +346,24 @@ const RoomPage = ({
                         <button
                             type="button"
                             onClick={onLeave}
-                            className="border p-3 px-8 mr-30 hover:bg-white/5 transition-all cursor-pointer"
+                            className="border py-1.5 px-3 sm:py-2 sm:px-5 lg:py-3 lg:px-8 lg:mr-10 xl:mr-20 2xl:mr-30 text-xs sm:text-sm lg:text-base hover:bg-white/5 transition-all cursor-pointer"
                         >
                             LEAVE ROOM
                         </button>
 
                         {/* Share / settings icon buttons */}
-                        <div className="flex gap-5 items-center">
+                        <div className="flex gap-3 sm:gap-3 lg:gap-5 items-center">
                             <button
                                 type="button"
-                                className="border p-2 hover:bg-white/5 transition-all cursor-pointer"
+                                className="border p-1.5 sm:p-2 hover:bg-white/5 transition-all cursor-pointer"
                             >
-                                <Share2 />
+                                <Share2 className="w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
                             </button>
                             <button
                                 type="button"
-                                className="border p-2 hover:bg-white/5 transition-all cursor-pointer"
+                                className="border p-1.5 sm:p-2 hover:bg-white/5 transition-all cursor-pointer"
                             >
-                                <Settings />
+                                <Settings className="w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6" />
                             </button>
                         </div>
                     </div>
@@ -316,8 +371,8 @@ const RoomPage = ({
                     {/* ================================================== */}
                     {/* Debug panel (dev-only, fixed overlay)              */}
                     {/* ================================================== */}
-                    {process.env.NODE_ENV === "development" && (
-                        <div className={` ${raleway.className} text-xs fixed bottom-4 left-4 z-50 w-80 rounded border border-white/30 bg-black/80 p-4 text-white`}>
+                    {/* {process.env.NODE_ENV === "development" && (
+                        <div className={` ${raleway.className} text-xs fixed bottom-4 left-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded border border-white/30 bg-black/80 p-4 text-white`}>
                             <div>Game State: {room.gameState}</div>
                             <div>Drawer: {room.currentDrawerId ?? "-"}</div>
                             <div>Round: {room.currentRound} / {room.maxRounds}</div>
@@ -331,6 +386,15 @@ const RoomPage = ({
                                     ? room.wordOptions.join(", ")
                                     : "-"}
                             </div>
+                        </div>
+                    )} */}
+
+                    {/* ================================================== */}
+                    {/* Error toast                                        */}
+                    {/* ================================================== */}
+                    {error && (
+                        <div className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-50">
+                            <Toast message={error} onClose={onDismissError} />
                         </div>
                     )}
 

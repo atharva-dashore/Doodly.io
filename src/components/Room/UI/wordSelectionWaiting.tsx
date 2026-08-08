@@ -16,13 +16,13 @@ export default function WordSelectionWaiting({
     totalTime,
 }: WordSelectionWaitingProps) {
     return (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/35">
-            <div className="border border-white/30 bg-[#003062]/90 p-8 flex flex-col items-center gap-6 min-w-[420px]">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/35 p-4">
+            <div className="border border-white/30 bg-[#003062]/90 p-4 sm:p-8 flex flex-col items-center gap-4 sm:gap-6 w-full max-w-[420px] max-h-full overflow-y-auto">
                 <span className="border-2 border-white/40 rounded-full w-16 h-16 overflow-hidden">
                     <Image src="/pfp.png" alt="" width={64} height={64} />
                 </span>
 
-                <p className={`${oswald.className} text-2xl tracking-wide text-center flex items-center gap-1`}>
+                <p className={`${oswald.className} text-xl sm:text-2xl tracking-wide text-center flex flex-wrap items-center justify-center gap-1`}>
                     <span className={raleway600.className}>{drawerName}</span>
                     <span>is choosing a word</span>
                     <span className="inline-flex gap-1 ml-1">

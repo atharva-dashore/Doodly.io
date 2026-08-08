@@ -22,6 +22,48 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "Bungee";
+  font-family: var(--font-bungee), sans-serif;
   word-spacing: 2px;
+}
+
+@keyframes pulse-lines {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Home page ambient decoration motion — kept intentionally tiny/slow so
+   objects read as "sitting on paper" rather than animated UI chrome. */
+@keyframes paper-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(2px, -3px) rotate(0.6deg);
+  }
+}
+
+@keyframes clip-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes idle-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }

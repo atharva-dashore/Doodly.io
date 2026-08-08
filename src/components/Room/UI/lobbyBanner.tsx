@@ -1,25 +1,14 @@
 import { raleway600 } from '@/lib/fonts'
 import React from 'react'
 
-const lobbyBanner = ({ onReady, onStart, isHost }) => {
+const lobbyBanner = ({ isHost }) => {
+    if (isHost) return null;
+
     return (
-        <div className="absolute inset-0 bg-black/25 flex items-center justify-center gap-6 rounded-lg z-20">
-            <button
-                type="button"
-                onClick={onReady}
-                className={`border-2 border-white bg-black/70 px-8 py-3 text-lg ${raleway600.className} hover:bg-white hover:text-black transition-all cursor-pointer`}
-            >
-                Ready
-            </button>
-            {isHost && (
-                <button
-                    type="button"
-                    onClick={onStart}
-                    className={`border-2 border-green-400 bg-green-600/80 px-8 py-3 text-lg ${raleway600.className} hover:bg-green-500 transition-all cursor-pointer`}
-                >
-                    Start Game
-                </button>
-            )}
+        <div className="absolute inset-0 bg-black/25 flex items-center justify-center rounded-lg z-20 p-4">
+            <p className={`text-base sm:text-lg text-white text-center ${raleway600.className}`}>
+                Waiting for Host to start
+            </p>
         </div>
     )
 }

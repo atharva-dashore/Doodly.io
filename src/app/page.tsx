@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { socket } from "@/lib/socket";
@@ -13,6 +13,7 @@ import Home from "@/components/Home/Home";
 export default function HomePage() {
 
     const router = useRouter();
+    const [error, setError] = useState<string | null>(null);
 
 
     useEffect(() => {
@@ -24,8 +25,8 @@ export default function HomePage() {
             router.push(`/room/${room.roomCode}`);
         };
 
-        const onError = (error: any) => {
-            console.log(error);
+        const onError = (err: any) => {
+            setError(err?.error ?? "Something went wrong. Please try again.");
         };
 
         socket.on(EVENTS.ROOM_CREATED, onRoomCreated);
@@ -70,6 +71,8 @@ export default function HomePage() {
             onCreateRoom={createRoom}
             onJoinRoom={joinRoom}
             onQuickJoin={quickJoin}
+            error={error}
+            onDismissError={() => setError(null)}
         />
     );
 }

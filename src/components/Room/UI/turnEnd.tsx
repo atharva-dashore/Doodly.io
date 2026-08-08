@@ -2,8 +2,8 @@ import React from 'react'
 
 const turnEnd = ({ room }) => {
     return (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40">
-            <div className="text-black p-6 rounded-md min-w-[380px]">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
+            <div className="text-black p-4 sm:p-6 rounded-md w-full max-w-[380px] max-h-full overflow-y-auto">
                 <h2 className="text-xl font-bold text-center">
                     Turn End
                 </h2>

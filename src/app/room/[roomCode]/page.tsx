@@ -21,6 +21,7 @@ export default function RoomPage({
         socket.id ?? undefined
     );
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         setMessages([]);
@@ -42,8 +43,8 @@ export default function RoomPage({
             setMessages((prev) => [...prev, message]);
         };
 
-        const onError = (error: unknown) => {
-            console.log(error);
+        const onError = (err: any) => {
+            setError(err?.error ?? "Something went wrong. Please try again.");
         };
 
         const onLeftRoom = () => {
@@ -120,6 +121,8 @@ export default function RoomPage({
             onSelectWord={selectWord}
             messages={messages}
             onSendMessage={sendMessage}
+            error={error}
+            onDismissError={() => setError(null)}
         />
     );
 }

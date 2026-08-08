@@ -132,7 +132,7 @@ const canvas = ({ roomCode, canDraw, color, size, currentTurn }: CanvasProps) =>
   }
 
   return (
-    <div className='flex-1 bg-[#F8F5EC] bg-[linear-gradient(to_right,rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:30px_30px] bg-[position:-8px_0,-8px_0] relative'>
+    <div className='flex-1 min-h-0 w-full max-w-240 max-h-150 aspect-[8/5] mx-auto bg-[#F8F5EC] bg-[linear-gradient(to_right,rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:30px_30px] bg-[position:-8px_0,-8px_0] relative'>
 
       <div className='absolute -top-7 -left-6'><Image src="/blue_tape.png" alt="tape" width={75} height={150} /></div>
       <div className='absolute -bottom-7 -right-6 rotate-180'><Image src="/blue_tape.png" alt="tape" width={75} height={150} /></div>
