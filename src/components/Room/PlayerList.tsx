@@ -28,8 +28,14 @@ export default function PlayerList({ room, selfId, isHost, onKick, onVoteKick }:
     const guessed = new Set(room.guessedPlayerIds);
 
     return (
-        <section aria-labelledby="players-title" className="flex h-full min-h-0 flex-col rounded-[22px] bg-panel p-4 shadow-[var(--shadow-panel)]">
-            <h2 id="players-title" className="mb-3 flex items-baseline justify-between font-display text-[26px] leading-none text-blue">
+        <section
+            aria-labelledby="players-title"
+            className="flex h-full min-h-0 flex-col rounded-[22px] bg-panel p-4 shadow-[var(--shadow-panel)]"
+        >
+            <h2
+                id="players-title"
+                className="mb-3 flex items-baseline justify-between font-display text-[26px] leading-none text-blue"
+            >
                 players
                 <span className="font-sans text-sm font-extrabold text-ink-muted">
                     {room.players.length}/{room.maxPlayers}
@@ -68,7 +74,12 @@ export default function PlayerList({ room, selfId, isHost, onKick, onVoteKick }:
                             <div className="flex items-center gap-1.5">
                                 <StateStamp state={state} isHost={player.isHost} inLobby={inLobby} />
                                 {!inLobby && state !== "final" && gained > 0 ? (
-                                    <span className={cn("text-xs font-extrabold", state === "guessed" ? "text-panel" : "text-overlap")}>
+                                    <span
+                                        className={cn(
+                                            "text-xs font-extrabold",
+                                            state === "guessed" ? "text-panel" : "text-overlap"
+                                        )}
+                                    >
                                         +{gained}
                                     </span>
                                 ) : null}
@@ -102,14 +113,22 @@ export default function PlayerList({ room, selfId, isHost, onKick, onVoteKick }:
                                             onClick={() => setConfirming(player.id)}
                                             className={cn(
                                                 "ml-auto grid size-8 cursor-pointer place-items-center rounded-full transition-colors",
-                                                state === "guessed" ? "hover:bg-panel/15" : "text-ink-muted hover:bg-blue/[0.08] hover:text-pink-deep"
+                                                state === "guessed"
+                                                    ? "hover:bg-panel/15"
+                                                    : "text-ink-muted hover:bg-blue/[0.08] hover:text-pink-deep"
                                             )}
                                         >
                                             <Icon name="kick" size={16} />
                                         </button>
                                     )
                                 ) : !room.isPrivate && !self && selfId ? (
-                                    <VoteKick room={room} target={player} selfId={selfId} onVote={onVoteKick} inverted={state === "guessed"} />
+                                    <VoteKick
+                                        room={room}
+                                        target={player}
+                                        selfId={selfId}
+                                        onVote={onVoteKick}
+                                        inverted={state === "guessed"}
+                                    />
                                 ) : null}
                             </div>
                         </li>
@@ -152,7 +171,11 @@ function VoteKick({
             )}
         >
             <Icon name="kick" size={14} />
-            {votes.length > 0 ? `${votes.length}/${needed}` : <span className="sr-only-doodly">Vote to remove {target.username}</span>}
+            {votes.length > 0 ? (
+                `${votes.length}/${needed}`
+            ) : (
+                <span className="sr-only-doodly">Vote to remove {target.username}</span>
+            )}
         </button>
     );
 }

@@ -85,7 +85,14 @@ export default function ExampleRound() {
                 aria-label="A pizza slice printed in pink ink"
                 className="block h-auto w-full rounded-[14px] bg-blank"
             >
-                <g fill="none" stroke="var(--color-pink)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: "multiply" }}>
+                <g
+                    fill="none"
+                    stroke="var(--color-pink)"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ mixBlendMode: "multiply" }}
+                >
                     <Stroke on={drawn(1)} d="M150 62 Q 285 26 420 66" />
                     <Stroke on={drawn(2)} d="M146 70 Q 285 40 424 76 L 300 270 Z" duration={900} />
                     <Stroke on={drawn(3)} d="M244 118 a 18 18 0 1 0 36 0 a 18 18 0 1 0 -36 0" />
@@ -98,7 +105,14 @@ export default function ExampleRound() {
                     <Dot on={drawn(3)} cx={334} cy={143} r={12} />
                     <Dot on={drawn(4)} cx={296} cy={199} r={10} />
                 </g>
-                <g fill="none" stroke="var(--color-pink)" strokeWidth="5" strokeLinecap="round" opacity="0.7" style={{ mixBlendMode: "multiply" }}>
+                <g
+                    fill="none"
+                    stroke="var(--color-pink)"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    opacity="0.7"
+                    style={{ mixBlendMode: "multiply" }}
+                >
                     <Stroke on={drawn(5)} d="M214 132 q 4 18 -2 30" />
                     <Stroke on={drawn(5)} d="M372 112 q 6 14 2 26" />
                 </g>
@@ -109,7 +123,8 @@ export default function ExampleRound() {
                     <li key={line.at} className="animate-[line-in_260ms_var(--ease-out-expo)]">
                         {line.kind === "chat" ? (
                             <>
-                                <b className="text-blue">{line.who}</b> <span className="text-ink">{line.text}</span>
+                                <b className="text-blue">{line.who}</b>{" "}
+                                <span className="text-ink">{line.text}</span>
                             </>
                         ) : line.kind === "close" ? (
                             <span className="inline-block rounded-xl bg-pink-wash px-3 py-1 font-bold text-pink-deep">

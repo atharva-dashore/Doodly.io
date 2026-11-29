@@ -104,12 +104,14 @@ describe("RoomManager — ready, mid-game join, settings, kick", () => {
 
     test("settings: host only, lobby only, room-dependent rules enforced", () => {
         const { room, roomManager, gameManager, ids } = createTestGame(["A", "B", "C"]);
-        const update = (who: string, patch: object) =>
-            roomManager.updateSettings(room.roomCode, who, patch);
+        const update = (who: string, patch: object) => roomManager.updateSettings(room.roomCode, who, patch);
 
         assert.equal(update(ids[1], { maxRounds: 5 }).error, "NOT_HOST");
         assert.equal(update(ids[0], { maxPlayers: 2 }).error, "MAX_PLAYERS_TOO_LOW");
-        assert.equal(update(ids[0], { customWords: ["a1", "b2"], customWordsOnly: true }).error, "NOT_ENOUGH_CUSTOM_WORDS");
+        assert.equal(
+            update(ids[0], { customWords: ["a1", "b2"], customWordsOnly: true }).error,
+            "NOT_ENOUGH_CUSTOM_WORDS"
+        );
         assert.equal(update(ids[0], { maxRounds: 5 }).success, true);
         assert.equal(room.settings.maxRounds, 5);
 
@@ -125,7 +127,11 @@ describe("RoomManager — ready, mid-game join, settings, kick", () => {
         assert.equal(rooms.voteKick(room.roomCode, "a", "a").error, "CANNOT_KICK_SELF");
         // 3 others besides "d" → 2 votes needed.
         assert.equal(rooms.voteKick(room.roomCode, "a", "d").data!.kicked, false);
-        assert.equal(rooms.voteKick(room.roomCode, "a", "d").data!.kicked, false, "same voter twice counts once");
+        assert.equal(
+            rooms.voteKick(room.roomCode, "a", "d").data!.kicked,
+            false,
+            "same voter twice counts once"
+        );
         assert.equal(rooms.voteKick(room.roomCode, "b", "d").data!.kicked, true);
 
         // A leaver's votes stop counting.
@@ -134,7 +140,10 @@ describe("RoomManager — ready, mid-game join, settings, kick", () => {
         assert.equal(room.voteKicks.get("b")?.size ?? 0, 0);
 
         const priv = createTestGame(["A", "B"]);
-        assert.equal(priv.roomManager.voteKick(priv.room.roomCode, priv.ids[1], priv.ids[0]).error, "VOTE_KICK_UNAVAILABLE");
+        assert.equal(
+            priv.roomManager.voteKick(priv.room.roomCode, priv.ids[1], priv.ids[0]).error,
+            "VOTE_KICK_UNAVAILABLE"
+        );
     });
 
     test("kick: host only, never yourself, only players in the room", () => {

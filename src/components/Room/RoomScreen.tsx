@@ -28,7 +28,14 @@ type RoomScreenProps = {
     onDismissError: () => void;
 };
 
-export default function RoomScreen({ room, selfId, messages, actions, error, onDismissError }: RoomScreenProps) {
+export default function RoomScreen({
+    room,
+    selfId,
+    messages,
+    actions,
+    error,
+    onDismissError,
+}: RoomScreenProps) {
     const [mobileTab, setMobileTab] = useState<"chat" | "players">("chat");
     const seconds = useSecondsLeft(room.phaseEndsAt);
     useGameSounds(room, messages, selfId, seconds);
@@ -36,7 +43,8 @@ export default function RoomScreen({ room, selfId, messages, actions, error, onD
     const isHost = selfId === room.hostId;
     const isDrawer = selfId !== undefined && selfId === room.currentDrawerId;
     const hasGuessed = selfId !== undefined && room.guessedPlayerIds.includes(selfId);
-    const drawerName = room.players.find((player) => player.id === room.currentDrawerId)?.username ?? "The drawer";
+    const drawerName =
+        room.players.find((player) => player.id === room.currentDrawerId)?.username ?? "The drawer";
     const state = room.gameState;
     const drawing = state === GAME_STATE.DRAWING;
 
@@ -55,11 +63,23 @@ export default function RoomScreen({ room, selfId, messages, actions, error, onD
     return (
         <div className="halftone min-h-dvh font-sans text-ink">
             <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-3 pb-5 pt-4 sm:px-6 lg:gap-5 lg:px-8">
-                <RoomHeader room={room} isDrawer={isDrawer} hasGuessed={hasGuessed} secondsLeft={seconds} drawerName={drawerName} />
+                <RoomHeader
+                    room={room}
+                    isDrawer={isDrawer}
+                    hasGuessed={hasGuessed}
+                    secondsLeft={seconds}
+                    drawerName={drawerName}
+                />
 
                 <div className="grid gap-4 lg:h-[calc(100dvh-178px)] lg:min-h-[560px] lg:grid-cols-[260px_minmax(0,1fr)_320px] lg:gap-5">
                     <div className="hidden min-h-0 lg:flex lg:flex-col">
-                        <PlayerList room={room} selfId={selfId} isHost={isHost} onKick={actions.kick} onVoteKick={actions.voteKick} />
+                        <PlayerList
+                            room={room}
+                            selfId={selfId}
+                            isHost={isHost}
+                            onKick={actions.kick}
+                            onVoteKick={actions.voteKick}
+                        />
                     </div>
 
                     <main className="min-w-0 lg:overflow-y-auto">
@@ -73,21 +93,36 @@ export default function RoomScreen({ room, selfId, messages, actions, error, onD
                                 onUpdateSettings={actions.updateSettings}
                             />
                         ) : (
-                        <DrawingBoard
-                            roomCode={room.roomCode}
-                            canDraw={isDrawer && drawing}
-                            turnKey={room.currentTurn}
-                            status={boardStatus}
-                        >
-                            {state === GAME_STATE.WORD_SELECTION && isDrawer && room.wordOptions?.length ? (
-                                <WordChoice options={room.wordOptions} seconds={seconds} onPick={actions.selectWord} />
-                            ) : null}
-                            {state === GAME_STATE.WORD_SELECTION && !isDrawer ? <ChoosingWait drawerName={drawerName} /> : null}
-                            {state === GAME_STATE.TURN_END ? <TurnEnd room={room} drawerName={drawerName} /> : null}
-                            {state === GAME_STATE.GAME_OVER ? (
-                                <GameOver room={room} isHost={isHost} seconds={seconds} onReturnToLobby={actions.returnToLobby} />
-                            ) : null}
-                        </DrawingBoard>
+                            <DrawingBoard
+                                roomCode={room.roomCode}
+                                canDraw={isDrawer && drawing}
+                                turnKey={room.currentTurn}
+                                status={boardStatus}
+                            >
+                                {state === GAME_STATE.WORD_SELECTION &&
+                                isDrawer &&
+                                room.wordOptions?.length ? (
+                                    <WordChoice
+                                        options={room.wordOptions}
+                                        seconds={seconds}
+                                        onPick={actions.selectWord}
+                                    />
+                                ) : null}
+                                {state === GAME_STATE.WORD_SELECTION && !isDrawer ? (
+                                    <ChoosingWait drawerName={drawerName} />
+                                ) : null}
+                                {state === GAME_STATE.TURN_END ? (
+                                    <TurnEnd room={room} drawerName={drawerName} />
+                                ) : null}
+                                {state === GAME_STATE.GAME_OVER ? (
+                                    <GameOver
+                                        room={room}
+                                        isHost={isHost}
+                                        seconds={seconds}
+                                        onReturnToLobby={actions.returnToLobby}
+                                    />
+                                ) : null}
+                            </DrawingBoard>
                         )}
                     </main>
 
@@ -110,11 +145,32 @@ export default function RoomScreen({ room, selfId, messages, actions, error, onD
                                 </button>
                             ))}
                         </div>
-                        <div className={cn("min-h-0 flex-1 lg:hidden", mobileTab === "players" ? "flex flex-col" : "hidden")}>
-                            <PlayerList room={room} selfId={selfId} isHost={isHost} onKick={actions.kick} onVoteKick={actions.voteKick} />
+                        <div
+                            className={cn(
+                                "min-h-0 flex-1 lg:hidden",
+                                mobileTab === "players" ? "flex flex-col" : "hidden"
+                            )}
+                        >
+                            <PlayerList
+                                room={room}
+                                selfId={selfId}
+                                isHost={isHost}
+                                onKick={actions.kick}
+                                onVoteKick={actions.voteKick}
+                            />
                         </div>
-                        <div className={cn("h-[420px] min-h-0 flex-col lg:flex lg:h-auto lg:flex-1", mobileTab === "chat" ? "flex" : "hidden")}>
-                            <ChatPanel messages={messages} selfId={selfId} mode={chatMode} onSend={actions.sendMessage} />
+                        <div
+                            className={cn(
+                                "h-[420px] min-h-0 flex-col lg:flex lg:h-auto lg:flex-1",
+                                mobileTab === "chat" ? "flex" : "hidden"
+                            )}
+                        >
+                            <ChatPanel
+                                messages={messages}
+                                selfId={selfId}
+                                mode={chatMode}
+                                onSend={actions.sendMessage}
+                            />
                         </div>
                     </div>
                 </div>
@@ -158,7 +214,11 @@ function RoomFooter({ room, onLeave }: { room: PublicRoom; onLeave: () => void }
                         </Button>
                     </>
                 ) : (
-                    <Button size="sm" variant="outline" onClick={() => (midGame ? setConfirmLeave(true) : onLeave())}>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => (midGame ? setConfirmLeave(true) : onLeave())}
+                    >
                         <Icon name="leave" size={17} />
                         Leave
                     </Button>

@@ -15,11 +15,7 @@ export class CanvasManager {
     /** Ops recorded so far for the current turn, keyed by room code. */
     private canvases = new Map<string, CanvasOp[]>();
 
-    startStroke(
-        room: Room,
-        senderId: string,
-        data: StrokeStartData
-    ): Result<CanvasOp> {
+    startStroke(room: Room, senderId: string, data: StrokeStartData): Result<CanvasOp> {
         if (!this.canDraw(room, senderId)) {
             return {
                 success: false,
@@ -30,11 +26,7 @@ export class CanvasManager {
         return this.appendOp(room.roomCode, { type: "start", ...data });
     }
 
-    drawStroke(
-        room: Room,
-        senderId: string,
-        data: StrokePointData
-    ): Result<CanvasOp> {
+    drawStroke(room: Room, senderId: string, data: StrokePointData): Result<CanvasOp> {
         if (!this.canDraw(room, senderId)) {
             return {
                 success: false,
@@ -110,10 +102,7 @@ export class CanvasManager {
     }
 
     private canDraw(room: Room, senderId: string): boolean {
-        return (
-            room.gameState === GAME_STATE.DRAWING &&
-            senderId === room.currentDrawerId
-        );
+        return room.gameState === GAME_STATE.DRAWING && senderId === room.currentDrawerId;
     }
 
     /** Records an op unless the turn's buffer is full — the cap bounds per-room memory. */

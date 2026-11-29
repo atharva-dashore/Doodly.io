@@ -49,7 +49,9 @@ export function Field({
                 className={cn(
                     "w-full min-w-0 rounded-full border-blue bg-blank font-sans font-bold text-ink placeholder:font-semibold placeholder:text-ink-faint",
                     "transition-[box-shadow,border-color] duration-150 focus-visible:shadow-[0_0_0_3px_var(--color-blue)]",
-                    size === "lg" ? "h-[62px] border-[2.5px] px-6 text-[21px]" : "h-12 border-2 px-5 text-base",
+                    size === "lg"
+                        ? "h-[62px] border-[2.5px] px-6 text-[21px]"
+                        : "h-12 border-2 px-5 text-base",
                     error && "border-pink-deep focus-visible:shadow-[0_0_0_3px_var(--color-pink-deep)]",
                     className
                 )}

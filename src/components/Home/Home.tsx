@@ -11,9 +11,7 @@ import { Stamp } from "@/components/ui/Stamp";
 import { USERNAME_RULES, normalizeRoomCode } from "../../../shared/validation";
 import ExampleRound from "./ExampleRound";
 import HowItWorks from "./HowItWorks";
-
-export type HomeAction = "quick" | "create" | "join";
-export type ConnectionState = "connecting" | "connected" | "slow";
+import type { ConnectionState, HomeAction } from "./useEntrySession";
 
 type HomeProps = {
     onQuickJoin: (username: string) => void;
@@ -137,7 +135,10 @@ export default function Home({
         <div id="top" className="halftone relative min-h-full overflow-x-clip font-sans text-ink">
             {/* The two inks as big flat shapes, overprinting where they meet. Decorative. */}
             {/* On phones they sit lower, behind the example round, never behind the form. */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[1320px] overflow-hidden lg:h-[980px]">
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[1320px] overflow-hidden lg:h-[980px]"
+            >
                 <div className="absolute -right-[150px] top-[860px] size-[360px] rounded-full bg-pink opacity-90 mix-blend-multiply lg:-right-[140px] lg:top-[110px] lg:size-[620px]" />
                 <div className="absolute -left-[110px] top-[990px] size-[320px] rounded-full bg-[#2f7fd0] opacity-90 mix-blend-multiply lg:left-auto lg:right-[140px] lg:top-[330px] lg:size-[520px]" />
             </div>
@@ -147,8 +148,14 @@ export default function Home({
                     <Link href="/" aria-label="Doodly home" className="text-[34px] leading-none no-underline">
                         <Misprint offset={[0.08, 0.06]}>doodly</Misprint>
                     </Link>
-                    <nav aria-label="Main" className="flex items-center gap-6 text-[17px] font-bold text-blue">
-                        <a href="#how-to-play" className="underline decoration-2 underline-offset-[6px] hover:decoration-[3px]">
+                    <nav
+                        aria-label="Main"
+                        className="flex items-center gap-6 text-[17px] font-bold text-blue"
+                    >
+                        <a
+                            href="#how-to-play"
+                            className="underline decoration-2 underline-offset-[6px] hover:decoration-[3px]"
+                        >
                             How to play
                         </a>
                         <SoundToggle />
@@ -167,8 +174,9 @@ export default function Home({
                             </Misprint>
                         </h1>
                         <p className="max-w-[42ch] text-[19px] font-medium leading-normal text-ink">
-                            The drawer prints in pink, guessers in blue. Land the word and the two inks overlap — that
-                            purple is you, guessing right. No sign-up, you’re in a game in seconds.
+                            The drawer prints in pink, guessers in blue. Land the word and the two inks
+                            overlap — that purple is you, guessing right. No sign-up, you’re in a game in
+                            seconds.
                         </p>
 
                         {invited ? (
@@ -179,7 +187,11 @@ export default function Home({
                             </p>
                         ) : null}
 
-                        <form onSubmit={submitPrimary} className="flex max-w-[620px] flex-col gap-3" noValidate>
+                        <form
+                            onSubmit={submitPrimary}
+                            className="flex max-w-[620px] flex-col gap-3"
+                            noValidate
+                        >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                                 <Field
                                     ref={nameRef}
@@ -223,7 +235,11 @@ export default function Home({
                             </Button>
 
                             {!invited ? (
-                                <form onSubmit={submitCode} className="flex flex-wrap items-start gap-3" noValidate>
+                                <form
+                                    onSubmit={submitCode}
+                                    className="flex flex-wrap items-start gap-3"
+                                    noValidate
+                                >
                                     <Field
                                         label="Join with a code"
                                         hideLabel

@@ -25,7 +25,10 @@ export function Notice({
     }, [message, onClose, timeoutMs]);
 
     return (
-        <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-[80] flex justify-end sm:inset-x-auto sm:right-6 sm:bottom-6">
+        <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-4 bottom-4 z-[80] flex justify-end sm:inset-x-auto sm:right-6 sm:bottom-6"
+        >
             {message ? (
                 <div
                     role="status"

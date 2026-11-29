@@ -18,7 +18,14 @@ type MisprintProps = {
     id?: string;
 };
 
-export function Misprint({ as: Tag = "span", children, className, offset = [0.045, 0.03], animate = false, id }: MisprintProps) {
+export function Misprint({
+    as: Tag = "span",
+    children,
+    className,
+    offset = [0.045, 0.03],
+    animate = false,
+    id,
+}: MisprintProps) {
     return (
         <Tag id={id} className={cn("relative inline-block font-display text-blue", className)}>
             <span

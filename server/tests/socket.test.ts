@@ -89,7 +89,9 @@ async function startedGame() {
     }
 
     for (const c of [ana, ...others]) c.socket.emit("toggle-ready", { roomCode: code, isReady: true });
-    await waitUntil(() => last(ana)?.players.every((p: PublicPlayer) => p.isReady) && last(ana)!.players.length === 3);
+    await waitUntil(
+        () => last(ana)?.players.every((p: PublicPlayer) => p.isReady) && last(ana)!.players.length === 3
+    );
     ana.socket.emit("start-game", { roomCode: code });
     await waitUntil(() => last(ana)?.gameState === "WORD_SELECTION");
 
@@ -144,7 +146,9 @@ describe("socket server end-to-end", () => {
         // Refresh: new socket, same token.
         const { token, playerId } = ben.session!;
         ben.socket.close();
-        await waitUntil(() => last(ana)?.players.find((p: PublicPlayer) => p.id === playerId)?.isConnected === false);
+        await waitUntil(
+            () => last(ana)?.players.find((p: PublicPlayer) => p.id === playerId)?.isConnected === false
+        );
 
         const ben2 = await client();
         const snapshot = new Promise<CanvasSnapshot>((resolve) => ben2.socket.on("canvas-snapshot", resolve));
@@ -154,7 +158,9 @@ describe("socket server end-to-end", () => {
 
         assert.deepEqual((await snapshot).strokes[0].points, [10, 20, 30, 40]);
         assert.ok(ben2.history?.some((m) => m.message === "before refresh"));
-        await waitUntil(() => last(ana)?.players.find((p: PublicPlayer) => p.id === playerId)?.isConnected === true);
+        await waitUntil(
+            () => last(ana)?.players.find((p: PublicPlayer) => p.id === playerId)?.isConnected === true
+        );
 
         // Drop for good: removed after the (1s) grace period.
         ben2.socket.close();

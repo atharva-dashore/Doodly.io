@@ -1,11 +1,5 @@
 import { randomUUID } from "crypto";
-import {
-    CHAT_AUDIENCE,
-    CHAT_CONFIG,
-    CHAT_MESSAGE_TYPE,
-    ChatAudience,
-    ChatMessage,
-} from "../../shared/chat";
+import { CHAT_AUDIENCE, CHAT_CONFIG, CHAT_MESSAGE_TYPE, ChatAudience, ChatMessage } from "../../shared/chat";
 import { CHAT_ERRORS, ROOM_ERRORS } from "../../shared/error";
 import { GAME_STATE } from "../../shared/gameState";
 import { Result } from "../../shared/result";
@@ -56,11 +50,7 @@ export class ChatManager {
      *    other see it, so nobody can leak the word to those still guessing.
      *  - Any other phase: ordinary chat for everyone.
      */
-    sendMessage(
-        room: Room,
-        senderId: string,
-        message: string
-    ): Result<SendMessageResult> {
+    sendMessage(room: Room, senderId: string, message: string): Result<SendMessageResult> {
         const player = room.players.get(senderId);
 
         if (!player) {
@@ -160,9 +150,7 @@ export class ChatManager {
         const entries = this.history.get(roomCode) ?? [];
         entries.push({
             message: delivery.message,
-            recipientIds: delivery.recipientIds
-                ? new Set(delivery.recipientIds)
-                : undefined,
+            recipientIds: delivery.recipientIds ? new Set(delivery.recipientIds) : undefined,
         });
 
         if (entries.length > CHAT_CONFIG.HISTORY_LIMIT) {

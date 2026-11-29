@@ -21,19 +21,15 @@ export interface PublicRoom {
     maxPlayers: number;
     /** Private rooms are join-by-code only; public rooms are matched by Quick Join. */
     isPrivate: boolean;
-    allowMidGameJoin: boolean;
     settings: PublicRoomSettings;
 
-    isGameStarted: boolean;
     gameState: GameState;
 
     currentRound: number;
     maxRounds: number;
 
     currentTurn: number;
-    currentDrawerIndex: number;
     currentDrawerId?: string;
-    drawerOrder: string[];
 
     /**
      * The word as this viewer may see it: in full for the drawer, players who
@@ -55,9 +51,6 @@ export interface PublicRoom {
     /** Points each player earned this turn (guessers and drawer), by player id. */
     turnScores: Record<string, number>;
 
-    turnDuration: number;
-    wordSelectionDuration: number;
-    remainingTime: number;
     /** Total length (seconds) of the current timed phase — the timer bar's 100%. */
     phaseDuration: number;
     phaseEndsAt: number | null;

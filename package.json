@@ -1,7 +1,12 @@
 {
-  "name": "skribbl.io",
-  "version": "0.1.0",
+  "name": "doodly",
+  "version": "1.0.0",
+  "description": "A real-time multiplayer drawing and guessing game \u2014 Next.js + Socket.IO.",
   "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,12 +15,14 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"server/tests/**/*.test.ts\"",
     "server": "tsx watch server/index.ts",
-    "start:server": "tsx server/index.ts"
+    "start:server": "tsx server/index.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
-    "next": "16.2.10",
+    "next": "^16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "socket.io": "^4.8.3",
@@ -30,7 +37,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "^16.4.6",
+    "prettier": "^3.10.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

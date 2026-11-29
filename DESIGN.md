@@ -6,21 +6,22 @@ Tokens live in `src/app/globals.css` (`@theme inline`). Primitives live in `src/
 
 ## Colour
 
-| Token | Value | Use |
-|---|---|---|
-| `paper` | `#E9EAE5` | Page ground (cool newsprint), always with the `.halftone` dot screen |
-| `panel` | `#F4F5F1` | Cards and panels |
-| `blank` | `#FBFBF8` | Drawing surface, inputs |
-| `blue` | `#2B4BA8` | Headings, lines, primary fills, links |
-| `ink` | `#1B2A66` | Body text |
-| `ink-muted` / `ink-faint` | `#4A5584` / `#5B6690` | Secondary text (both ≥ 4.5:1 on paper) |
-| `blue-mist` | `#D5D7E2` | Tracks, quiet fills; never text |
-| `pink` | `#FF48B0` | The drawer's ink, shapes, misregistration layer; **never text** |
-| `pink-deep` | `#A3165F` | The rare pink word (close-guess nudge, danger) |
-| `pink-wash` | pink at 16% | The drawer's row, nudge backgrounds |
-| `overlap` | `#5A2A8C` | Success: correct guess, ready, winner |
+| Token                     | Value                 | Use                                                                  |
+| ------------------------- | --------------------- | -------------------------------------------------------------------- |
+| `paper`                   | `#E9EAE5`             | Page ground (cool newsprint), always with the `.halftone` dot screen |
+| `panel`                   | `#F4F5F1`             | Cards and panels                                                     |
+| `blank`                   | `#FBFBF8`             | Drawing surface, inputs                                              |
+| `blue`                    | `#2B4BA8`             | Headings, lines, primary fills, links                                |
+| `ink`                     | `#1B2A66`             | Body text                                                            |
+| `ink-muted` / `ink-faint` | `#4A5584` / `#5B6690` | Secondary text (both ≥ 4.5:1 on paper)                               |
+| `blue-mist`               | `#D5D7E2`             | Tracks, quiet fills; never text                                      |
+| `pink`                    | `#FF48B0`             | The drawer's ink, shapes, misregistration layer; **never text**      |
+| `pink-deep`               | `#A3165F`             | The rare pink word (close-guess nudge, danger)                       |
+| `pink-wash`               | pink at 16%           | The drawer's row, nudge backgrounds                                  |
+| `overlap`                 | `#5A2A8C`             | Success: correct guess, ready, winner                                |
 
 **Rules:**
+
 - Pink never carries text.
 - Success is always purple.
 - State never relies on colour alone: every state chip pairs its ink with an icon and a word.
@@ -63,6 +64,7 @@ Tokens live in `src/app/globals.css` (`@theme inline`). Primitives live in `src/
 ## Sound
 
 Sounds are synthesized with Web Audio (`src/lib/sound.ts`), so there are no files:
+
 - a paper "thunk" plus a major chord for your correct guess
 - a soft pop when someone else guesses
 - a wobble for a close guess

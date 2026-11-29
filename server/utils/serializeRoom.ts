@@ -12,9 +12,7 @@ const GUESSABLE = /[A-Za-z0-9]/;
 
 /** Per-character hint: the character, or "_" while a guessable one is hidden. */
 function buildWordHint(word: string, revealed: ReadonlySet<number>): string[] {
-    return [...word].map((char, index) =>
-        !GUESSABLE.test(char) || revealed.has(index) ? char : "_"
-    );
+    return [...word].map((char, index) => (!GUESSABLE.test(char) || revealed.has(index) ? char : "_"));
 }
 
 /**
@@ -35,27 +33,17 @@ function serializeSettings(room: Room, isHost: boolean): PublicRoomSettings {
     };
 }
 
-export function serializeRoom(
-    room: Room,
-    options: SerializeRoomOptions = {}
-): PublicRoom {
+export function serializeRoom(room: Room, options: SerializeRoomOptions = {}): PublicRoom {
     const viewerId = options.viewerId;
     const isDrawer = viewerId !== undefined && viewerId === room.currentDrawerId;
     const isHost = viewerId !== undefined && viewerId === room.hostId;
     // Players who already guessed know the word — show it to them too.
     const hasGuessed = viewerId !== undefined && room.guessedPlayerIds.has(viewerId);
     const showWord =
-        isDrawer ||
-        hasGuessed ||
-        room.gameState === "TURN_END" ||
-        room.gameState === "GAME_OVER";
+        isDrawer || hasGuessed || room.gameState === "TURN_END" || room.gameState === "GAME_OVER";
 
     const word = room.currentWord;
-    const hint = word
-        ? showWord
-            ? [...word]
-            : buildWordHint(word, room.revealedIndices)
-        : undefined;
+    const hint = word ? (showWord ? [...word] : buildWordHint(word, room.revealedIndices)) : undefined;
 
     return {
         roomCode: room.roomCode,
@@ -63,27 +51,18 @@ export function serializeRoom(
         players: [...room.players.values()],
         maxPlayers: room.settings.maxPlayers,
         isPrivate: room.isPrivate,
-        allowMidGameJoin: room.allowMidGameJoin,
         settings: serializeSettings(room, isHost),
-        isGameStarted: room.isGameStarted,
         gameState: room.gameState,
         currentRound: room.currentRound,
         maxRounds: room.settings.maxRounds,
         currentTurn: room.currentTurn,
-        currentDrawerIndex: room.currentDrawerIndex,
         currentDrawerId: room.currentDrawerId,
-        drawerOrder: [...room.drawerOrder],
         currentWord: word && hint ? (showWord ? word : maskWord(hint)) : undefined,
         wordHint: hint,
         wordOptions: isDrawer ? [...room.wordOptions] : undefined,
         guessedPlayerIds: [...room.guessedPlayerIds],
         turnScores: Object.fromEntries(room.turnScores),
-        voteKicks: Object.fromEntries(
-            [...room.voteKicks].map(([target, voters]) => [target, [...voters]])
-        ),
-        turnDuration: room.settings.turnDuration,
-        wordSelectionDuration: room.wordSelectionDuration,
-        remainingTime: room.remainingTime,
+        voteKicks: Object.fromEntries([...room.voteKicks].map(([target, voters]) => [target, [...voters]])),
         phaseDuration: room.phaseDuration,
         phaseEndsAt: room.phaseEndsAt,
     };

@@ -1,5 +1,5 @@
 import { CanvasManager } from "./managers/CanvasManager";
-import { ChatManager } from "./managers/chatManager";
+import { ChatManager } from "./managers/ChatManager";
 import { GameManager } from "./managers/GameManager";
 import { RoomManager } from "./managers/RoomManager";
 import { SessionManager } from "./managers/SessionManager";

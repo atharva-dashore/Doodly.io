@@ -42,7 +42,7 @@ Doodly competes with long-established, old-school drawing-guessing games on thre
 
 ## Brand Commitments
 
-- **Name:** Doodly. It replaces every "Skribbl"/"Skribble" reference, which belongs to another product and must not appear.
+- **Name:** Doodly.
 - **Audience tone:** teens and adults. The voice can be playful and irreverent, not childish.
 - Existing raster assets in `public/` (logo, tape, paper clips, pins) may be kept only if they fit the new visual world; otherwise they are replaced.
 

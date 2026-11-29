@@ -4,11 +4,7 @@ import { Result } from "../../shared/result";
 import { createPlayer } from "../utils/createPlayer";
 import { Room } from "../types/room";
 import { announce } from "../utils/broadcastChat";
-import {
-    emitRoomState,
-    emitRoomStateToSocket,
-    getSocketPlayerId,
-} from "../utils/broadcastRoom";
+import { emitRoomState, emitRoomStateToSocket, getSocketPlayerId } from "../utils/broadcastRoom";
 import {
     bindSocketToSeat,
     handleSocketDisconnect,
@@ -36,11 +32,7 @@ interface RoomSocketDeps {
     services: RoomServices;
 }
 
-export function registerRoomHandlers({
-    socket,
-    on,
-    services,
-}: RoomSocketDeps): void {
+export function registerRoomHandlers({ socket, on, services }: RoomSocketDeps): void {
     const { io, roomManager, sessionManager, chatManager } = services;
 
     /** Leaves the room this socket is seated in, if any (used before taking a new seat). */
@@ -118,10 +110,7 @@ export function registerRoomHandlers({
         ({ roomCode, username }) => {
             const currentPlayerId = getSocketPlayerId(socket);
 
-            if (
-                currentPlayerId &&
-                roomManager.getPlayerRoom(currentPlayerId) === roomCode
-            ) {
+            if (currentPlayerId && roomManager.getPlayerRoom(currentPlayerId) === roomCode) {
                 // Already seated here (e.g. a double-submit) — just resync.
                 const room = roomManager.getRoom(roomCode);
                 if (room) emitRoomStateToSocket(socket, room);
@@ -131,26 +120,16 @@ export function registerRoomHandlers({
             leaveCurrentSeat();
 
             const playerId = sessionManager.newPlayerId();
-            takeSeat(
-                roomManager.joinRoom(roomCode, createPlayer(playerId, username)),
-                playerId
-            );
+            takeSeat(roomManager.joinRoom(roomCode, createPlayer(playerId, username)), playerId);
         }
     );
 
-    on(
-        EVENTS.QUICK_JOIN,
-        { parse: parseUsernamePayload, rateLimit: "ROOM_ACTION" },
-        ({ username }) => {
-            leaveCurrentSeat();
+    on(EVENTS.QUICK_JOIN, { parse: parseUsernamePayload, rateLimit: "ROOM_ACTION" }, ({ username }) => {
+        leaveCurrentSeat();
 
-            const playerId = sessionManager.newPlayerId();
-            takeSeat(
-                roomManager.quickJoin(createPlayer(playerId, username)),
-                playerId
-            );
-        }
-    );
+        const playerId = sessionManager.newPlayerId();
+        takeSeat(roomManager.quickJoin(createPlayer(playerId, username)), playerId);
+    });
 
     /**
      * Reclaims a seat after a page refresh or dropped connection. The token
@@ -194,21 +173,17 @@ export function registerRoomHandlers({
         }
     );
 
-    on(
-        EVENTS.GET_ROOM,
-        { parse: parseRoomCodePayload, rateLimit: "SYNC" },
-        ({ roomCode }) => {
-            const playerId = getSocketPlayerId(socket);
-            const room = roomManager.getRoom(roomCode);
+    on(EVENTS.GET_ROOM, { parse: parseRoomCodePayload, rateLimit: "SYNC" }, ({ roomCode }) => {
+        const playerId = getSocketPlayerId(socket);
+        const room = roomManager.getRoom(roomCode);
 
-            if (!room || !playerId || !room.players.has(playerId)) {
-                socket.emit(EVENTS.SESSION_INVALID);
-                return;
-            }
-
-            emitRoomStateToSocket(socket, room);
+        if (!room || !playerId || !room.players.has(playerId)) {
+            socket.emit(EVENTS.SESSION_INVALID);
+            return;
         }
-    );
+
+        emitRoomStateToSocket(socket, room);
+    });
 
     on(
         EVENTS.TOGGLE_READY,
@@ -302,14 +277,10 @@ export function registerRoomHandlers({
         }
     );
 
-    on(
-        EVENTS.LEAVE_ROOM,
-        { parse: parseRoomCodePayload, rateLimit: "LOBBY_ACTION" },
-        () => {
-            // Explicit leave: immediate, no grace period. Always acknowledged,
-            // so the client navigates home even if the seat was already gone.
-            leaveCurrentSeat();
-            socket.emit(EVENTS.LEFT_ROOM);
-        }
-    );
+    on(EVENTS.LEAVE_ROOM, { parse: parseRoomCodePayload, rateLimit: "LOBBY_ACTION" }, () => {
+        // Explicit leave: immediate, no grace period. Always acknowledged,
+        // so the client navigates home even if the seat was already gone.
+        leaveCurrentSeat();
+        socket.emit(EVENTS.LEFT_ROOM);
+    });
 }

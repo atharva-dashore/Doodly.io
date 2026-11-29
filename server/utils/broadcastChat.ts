@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import { EVENTS } from "../../shared/event";
-import { ChatDelivery, ChatManager } from "../managers/chatManager";
+import { ChatDelivery, ChatManager } from "../managers/ChatManager";
 import { SessionManager } from "../managers/SessionManager";
 
 export interface ChatServices {
@@ -38,11 +38,7 @@ export function deliverChat(
 }
 
 /** Game-generated line (joins, leaves) for the whole room. */
-export function announce(
-    services: ChatServices,
-    roomCode: string,
-    text: string
-): void {
+export function announce(services: ChatServices, roomCode: string, text: string): void {
     deliverChat(services, roomCode, {
         message: services.chatManager.createSystemMessage(text),
     });

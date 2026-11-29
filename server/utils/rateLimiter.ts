@@ -19,11 +19,7 @@ interface Bucket {
 export class RateLimiter {
     private buckets = new Map<string, Bucket>();
 
-    consume(
-        key: string,
-        rule: RateLimitRule,
-        now: number = Date.now()
-    ): RateLimitDecision {
+    consume(key: string, rule: RateLimitRule, now: number = Date.now()): RateLimitDecision {
         const bucket = this.buckets.get(key) ?? {
             tokens: rule.capacity,
             updatedAt: now,
@@ -31,10 +27,7 @@ export class RateLimiter {
         };
 
         const elapsedSeconds = Math.max(0, now - bucket.updatedAt) / 1000;
-        bucket.tokens = Math.min(
-            rule.capacity,
-            bucket.tokens + elapsedSeconds * rule.refillPerSecond
-        );
+        bucket.tokens = Math.min(rule.capacity, bucket.tokens + elapsedSeconds * rule.refillPerSecond);
         bucket.updatedAt = now;
         this.buckets.set(key, bucket);
 

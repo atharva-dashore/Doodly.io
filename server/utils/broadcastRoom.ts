@@ -95,12 +95,6 @@ export function schedulePhaseTimer(
         }
 
         emitRoomState(io, result.data);
-        schedulePhaseTimer(
-            io,
-            roomManager,
-            gameManager,
-            timerManager,
-            result.data
-        );
+        schedulePhaseTimer(io, roomManager, gameManager, timerManager, result.data);
     });
 }

@@ -15,16 +15,11 @@ const RESERVED_USERNAMES = new Set(["system", "server", "admin", "moderator"]);
  * and BOM — invisible characters used to spoof names or break layouts.
  * Zero-width joiner (U+200D) is kept so multi-part emoji still render.
  */
-const INVISIBLE_CHARS =
-    /[\u0000-\u001F\u007F-\u009F­​‌‎‏‪-‮⁠-⁤⁦-⁩﻿]/g;
+const INVISIBLE_CHARS = /[\u0000-\u001F\u007F-\u009F­​‌‎‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 
 /** Unicode-normalizes, strips invisible characters, collapses whitespace and trims. */
 export function normalizeDisplayText(raw: string): string {
-    return raw
-        .normalize("NFKC")
-        .replace(INVISIBLE_CHARS, "")
-        .replace(/\s+/g, " ")
-        .trim();
+    return raw.normalize("NFKC").replace(INVISIBLE_CHARS, "").replace(/\s+/g, " ").trim();
 }
 
 export function validateUsername(raw: unknown): Result<string> {
@@ -51,9 +46,7 @@ export function validateUsername(raw: unknown): Result<string> {
     return { success: true, data: username };
 }
 
-const ROOM_CODE_PATTERN = new RegExp(
-    `^[A-Z0-9]{${GAME_CONFIG.ROOM_CODE_LENGTH}}$`
-);
+const ROOM_CODE_PATTERN = new RegExp(`^[A-Z0-9]{${GAME_CONFIG.ROOM_CODE_LENGTH}}$`);
 
 /** Returns the upper-cased room code, or null if it isn't a well-formed code. */
 export function normalizeRoomCode(raw: unknown): string | null {

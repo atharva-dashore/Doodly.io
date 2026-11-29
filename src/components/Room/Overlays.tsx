@@ -21,7 +21,15 @@ export function Overlay({ children, className }: { children: ReactNode; classNam
 
 /* ---- Word selection ---------------------------------------------------- */
 
-export function WordChoice({ options, seconds, onPick }: { options: string[]; seconds: number; onPick: (word: string) => void }) {
+export function WordChoice({
+    options,
+    seconds,
+    onPick,
+}: {
+    options: string[];
+    seconds: number;
+    onPick: (word: string) => void;
+}) {
     return (
         <Overlay>
             <div className="flex w-full max-w-[640px] flex-col items-center gap-6 text-center">
@@ -96,7 +104,9 @@ export function TurnEnd({ room, drawerName }: { room: PublicRoom; drawerName: st
                                 key={player.id}
                                 className={cn(
                                     "flex items-center justify-between rounded-full px-4 py-2 text-[16px] font-extrabold",
-                                    player.id === room.currentDrawerId ? "bg-pink-wash text-ink" : "bg-overlap text-panel"
+                                    player.id === room.currentDrawerId
+                                        ? "bg-pink-wash text-ink"
+                                        : "bg-overlap text-panel"
                                 )}
                             >
                                 <span className="truncate">
@@ -159,7 +169,9 @@ export function GameOver({
                                     "flex items-center gap-3 rounded-full px-4 py-2 text-[16px] font-extrabold",
                                     winner ? "bg-overlap text-panel" : "bg-blank text-ink"
                                 )}
-                                style={{ animation: `line-in 320ms var(--ease-out-expo) ${index * 70}ms both` }}
+                                style={{
+                                    animation: `line-in 320ms var(--ease-out-expo) ${index * 70}ms both`,
+                                }}
                             >
                                 <span className="w-6 font-display text-[20px] leading-none">{rank}</span>
                                 <span className="min-w-0 flex-1 truncate text-left">{player.username}</span>

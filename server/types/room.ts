@@ -46,7 +46,6 @@ export interface Room {
     hintSchedule: number[];
 
     wordSelectionDuration: number;
-    remainingTime: number;
     phaseDuration: number;
     phaseEndsAt: number | null;
 }

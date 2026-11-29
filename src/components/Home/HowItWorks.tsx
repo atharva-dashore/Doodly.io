@@ -37,16 +37,22 @@ export default function HowItWorks() {
                     </p>
                     <ul className="mt-2 flex flex-col gap-3.5 text-[15px] font-medium leading-snug text-ink">
                         <li className="flex items-start gap-3">
-                            <Stamp kind="guessed" className="mt-0.5 shrink-0">Fair</Stamp>
-                            Once you guess, your chat only reaches the drawer and others who got it — nobody can spoil
-                            the word.
+                            <Stamp kind="guessed" className="mt-0.5 shrink-0">
+                                Fair
+                            </Stamp>
+                            Once you guess, your chat only reaches the drawer and others who got it — nobody
+                            can spoil the word.
                         </li>
                         <li className="flex items-start gap-3">
-                            <Stamp kind="drawing" className="mt-0.5 shrink-0">Close</Stamp>
+                            <Stamp kind="drawing" className="mt-0.5 shrink-0">
+                                Close
+                            </Stamp>
                             One letter off? You get a private nudge, and nobody else sees your near miss.
                         </li>
                         <li className="flex items-start gap-3">
-                            <Stamp kind="away" className="mt-0.5 shrink-0">Away</Stamp>
+                            <Stamp kind="away" className="mt-0.5 shrink-0">
+                                Away
+                            </Stamp>
                             Lost connection or hit refresh? Your seat and score wait for you for 30 seconds.
                         </li>
                     </ul>
@@ -63,7 +69,9 @@ export default function HowItWorks() {
                             </Misprint>
                             <div className="flex flex-col gap-1.5 pt-1.5">
                                 <h3 className="text-xl font-extrabold text-blue">{step.title}</h3>
-                                <p className="max-w-[58ch] text-base font-medium leading-relaxed text-ink">{step.body}</p>
+                                <p className="max-w-[58ch] text-base font-medium leading-relaxed text-ink">
+                                    {step.body}
+                                </p>
                             </div>
                         </li>
                     ))}

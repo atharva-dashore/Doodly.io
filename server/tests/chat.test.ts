@@ -56,8 +56,7 @@ describe("ChatManager — who sees what", () => {
     const setup = () => {
         const game = createTestGame(["Ana", "Ben", "Cy"]); // Ana draws
         const word = startAndDraw(game);
-        const send = (id: string, text: string) =>
-            game.chatManager.sendMessage(game.room, id, text).data!;
+        const send = (id: string, text: string) => game.chatManager.sendMessage(game.room, id, text).data!;
         return { ...game, word, send };
     };
 

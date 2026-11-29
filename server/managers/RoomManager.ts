@@ -24,11 +24,7 @@ export class RoomManager {
     /** playerId → roomCode. A player is in exactly one room. */
     private playerRooms = new Map<string, string>();
 
-    toggleReady(
-        roomCode: string,
-        playerId: string,
-        isReady: boolean
-    ): Result<Room> {
+    toggleReady(roomCode: string, playerId: string, isReady: boolean): Result<Room> {
         const room = this.rooms.get(roomCode);
 
         if (!room) {
@@ -63,10 +59,7 @@ export class RoomManager {
         };
     }
 
-    createRoom(
-        host: Player,
-        options: CreateRoomOptions = DEFAULT_ROOM_OPTIONS
-    ): Result<Room> {
+    createRoom(host: Player, options: CreateRoomOptions = DEFAULT_ROOM_OPTIONS): Result<Room> {
         if (this.playerRooms.has(host.id)) {
             return {
                 success: false,
@@ -139,8 +132,7 @@ export class RoomManager {
 
         const requestedName = player.username.toLowerCase();
         const usernameExists = [...room.players.values()].some(
-            (existingPlayer) =>
-                existingPlayer.username.toLowerCase() === requestedName
+            (existingPlayer) => existingPlayer.username.toLowerCase() === requestedName
         );
 
         if (usernameExists) {
@@ -209,10 +201,7 @@ export class RoomManager {
         return this.createRoom(player, PUBLIC_ROOM_OPTIONS);
     }
 
-    startGame(
-        roomCode: string,
-        hostId: string
-    ): Result<Room> {
+    startGame(roomCode: string, hostId: string): Result<Room> {
         const room = this.rooms.get(roomCode);
 
         if (!room) {
@@ -243,9 +232,7 @@ export class RoomManager {
             };
         }
 
-        const everyoneReady = [...room.players.values()].every(
-            (player) => player.isReady
-        );
+        const everyoneReady = [...room.players.values()].every((player) => player.isReady);
 
         if (!everyoneReady) {
             return {
@@ -317,11 +304,7 @@ export class RoomManager {
      * Host-only, lobby-only. `patch` has already been shape- and range-checked
      * by the payload parser; this enforces the rules that depend on the room.
      */
-    updateSettings(
-        roomCode: string,
-        playerId: string,
-        patch: Partial<RoomSettings>
-    ): Result<Room> {
+    updateSettings(roomCode: string, playerId: string, patch: Partial<RoomSettings>): Result<Room> {
         const room = this.rooms.get(roomCode);
 
         if (!room) {
@@ -342,10 +325,7 @@ export class RoomManager {
             return { success: false, error: SETTINGS_ERRORS.MAX_PLAYERS_TOO_LOW };
         }
 
-        if (
-            next.customWordsOnly &&
-            next.customWords.length < SETTINGS_LIMITS.customWords.minForCustomOnly
-        ) {
+        if (next.customWordsOnly && next.customWords.length < SETTINGS_LIMITS.customWords.minForCustomOnly) {
             return { success: false, error: SETTINGS_ERRORS.NOT_ENOUGH_CUSTOM_WORDS };
         }
 

@@ -14,8 +14,7 @@ export const CHAT_MESSAGE_TYPE = {
     CLOSE_GUESS: "CLOSE_GUESS",
 } as const;
 
-export type ChatMessageType =
-    (typeof CHAT_MESSAGE_TYPE)[keyof typeof CHAT_MESSAGE_TYPE];
+export type ChatMessageType = (typeof CHAT_MESSAGE_TYPE)[keyof typeof CHAT_MESSAGE_TYPE];
 
 /** Who a message was delivered to — lets the client style restricted messages. */
 export const CHAT_AUDIENCE = {

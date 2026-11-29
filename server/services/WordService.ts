@@ -42,9 +42,7 @@ export class StaticWordProvider implements WordProvider {
     getRandomWords(count: number, options: WordPickOptions = {}): string[] {
         const { exclude = [], customWords = [], customOnly = false } = options;
 
-        const pool = uniqueWords(
-            customOnly ? customWords : [...customWords, ...this.words]
-        );
+        const pool = uniqueWords(customOnly ? customWords : [...customWords, ...this.words]);
         const excluded = new Set(exclude.map((word) => word.toLowerCase()));
         const fresh = pool.filter((word) => !excluded.has(word.toLowerCase()));
 

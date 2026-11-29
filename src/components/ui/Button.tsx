@@ -33,7 +33,13 @@ const SIZES: Record<Size, string> = {
     sm: "h-11 px-5 text-[15px]",
 };
 
-export function Button({ variant = "outline", size = "md", className, type = "button", ...rest }: ButtonProps) {
+export function Button({
+    variant = "outline",
+    size = "md",
+    className,
+    type = "button",
+    ...rest
+}: ButtonProps) {
     return (
         <button
             type={type}
@@ -57,7 +63,13 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: "outline" | "solid" | "ghost";
 };
 
-export function IconButton({ label, variant = "outline", className, type = "button", ...rest }: IconButtonProps) {
+export function IconButton({
+    label,
+    variant = "outline",
+    className,
+    type = "button",
+    ...rest
+}: IconButtonProps) {
     return (
         <button
             type={type}

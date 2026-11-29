@@ -1,17 +1,8 @@
 import { CANVAS_CONFIG, STROKE_COLOR_PATTERN } from "../../shared/canvas";
 import { REQUEST_ERRORS, ROOM_ERRORS } from "../../shared/error";
 import { Result } from "../../shared/result";
-import {
-    normalizeDisplayText,
-    normalizeRoomCode,
-    validateUsername,
-} from "../../shared/validation";
-import {
-    DrawStrokePayload,
-    StartStrokePayload,
-} from "../types/canvas";
-import { SendMessagePayload } from "../types/chat";
-import { JoinRoomPayload } from "../types/joinRoomPayLoad";
+import { normalizeDisplayText, normalizeRoomCode, validateUsername } from "../../shared/validation";
+import { DrawStrokePayload, StartStrokePayload } from "../types/canvas";
 import { SETTINGS_ERRORS, USERNAME_ERRORS } from "../../shared/error";
 import { NUMERIC_SETTINGS, RoomSettings, SETTINGS_LIMITS } from "../../shared/settings";
 import { profanityFilter } from "../services/ProfanityFilter";
@@ -22,6 +13,16 @@ import { profanityFilter } from "../services/ProfanityFilter";
  * through to managers or get relayed to other clients.
  */
 export type PayloadParser<T> = (payload: unknown) => Result<T>;
+
+export interface JoinRoomPayload {
+    roomCode: string;
+    username: string;
+}
+
+export interface SendMessagePayload {
+    roomCode: string;
+    message: string;
+}
 
 export interface RoomCodePayload {
     roomCode: string;
@@ -85,9 +86,7 @@ function readUsername(value: unknown): Result<string> {
 }
 
 /** Shared first step: payload is an object with a well-formed room code. */
-function readRoomPayload(
-    payload: unknown
-): Result<{ record: Record<string, unknown>; roomCode: string }> {
+function readRoomPayload(payload: unknown): Result<{ record: Record<string, unknown>; roomCode: string }> {
     if (!isRecord(payload)) {
         return fail();
     }
@@ -102,9 +101,7 @@ function readRoomPayload(
 }
 
 /** Pointer positions slightly outside the canvas are normal; clamp instead of rejecting. */
-function readPoint(
-    record: Record<string, unknown>
-): { x: number; y: number } | null {
+function readPoint(record: Record<string, unknown>): { x: number; y: number } | null {
     if (!isFiniteNumber(record.x) || !isFiniteNumber(record.y)) {
         return null;
     }
@@ -115,9 +112,7 @@ function readPoint(
     };
 }
 
-export const parseRoomCodePayload: PayloadParser<RoomCodePayload> = (
-    payload
-) => {
+export const parseRoomCodePayload: PayloadParser<RoomCodePayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -127,9 +122,7 @@ export const parseRoomCodePayload: PayloadParser<RoomCodePayload> = (
     return ok({ roomCode: room.data.roomCode });
 };
 
-export const parseUsernamePayload: PayloadParser<UsernamePayload> = (
-    payload
-) => {
+export const parseUsernamePayload: PayloadParser<UsernamePayload> = (payload) => {
     if (!isRecord(payload)) {
         return fail();
     }
@@ -152,9 +145,7 @@ function readOptionalBoolean(value: unknown, fallback: boolean): boolean | null 
     return typeof value === "boolean" ? value : null;
 }
 
-export const parseCreateRoomPayload: PayloadParser<CreateRoomPayload> = (
-    payload
-) => {
+export const parseCreateRoomPayload: PayloadParser<CreateRoomPayload> = (payload) => {
     const base = parseUsernamePayload(payload);
 
     if (!base.success || !base.data) {
@@ -173,9 +164,7 @@ export const parseCreateRoomPayload: PayloadParser<CreateRoomPayload> = (
     return ok({ username: base.data.username, isPrivate, allowMidGameJoin });
 };
 
-export const parseJoinRoomPayload: PayloadParser<JoinRoomPayload> = (
-    payload
-) => {
+export const parseJoinRoomPayload: PayloadParser<JoinRoomPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -199,9 +188,7 @@ export interface ResumeSessionPayload {
 /** Tokens are 43-char base64url strings; anything far off that is junk. */
 const MAX_TOKEN_LENGTH = 128;
 
-export const parseResumeSessionPayload: PayloadParser<ResumeSessionPayload> = (
-    payload
-) => {
+export const parseResumeSessionPayload: PayloadParser<ResumeSessionPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -256,9 +243,7 @@ function cleanCustomWords(raw: unknown[]): string[] {
 }
 
 /** Every field is optional; whatever is present must be the right type and in range. */
-export const parseUpdateSettingsPayload: PayloadParser<UpdateSettingsPayload> = (
-    payload
-) => {
+export const parseUpdateSettingsPayload: PayloadParser<UpdateSettingsPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -312,9 +297,7 @@ export interface KickPlayerPayload {
     playerId: string;
 }
 
-export const parseKickPlayerPayload: PayloadParser<KickPlayerPayload> = (
-    payload
-) => {
+export const parseKickPlayerPayload: PayloadParser<KickPlayerPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -330,9 +313,7 @@ export const parseKickPlayerPayload: PayloadParser<KickPlayerPayload> = (
     return ok({ roomCode: room.data.roomCode, playerId });
 };
 
-export const parseToggleReadyPayload: PayloadParser<ToggleReadyPayload> = (
-    payload
-) => {
+export const parseToggleReadyPayload: PayloadParser<ToggleReadyPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -349,9 +330,7 @@ export const parseToggleReadyPayload: PayloadParser<ToggleReadyPayload> = (
     });
 };
 
-export const parseSelectWordPayload: PayloadParser<SelectWordPayload> = (
-    payload
-) => {
+export const parseSelectWordPayload: PayloadParser<SelectWordPayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -371,9 +350,7 @@ export const parseSelectWordPayload: PayloadParser<SelectWordPayload> = (
  * Only checks shape here; empty / too-long rules live in ChatManager so they
  * produce their specific CHAT_ERRORS codes.
  */
-export const parseSendMessagePayload: PayloadParser<SendMessagePayload> = (
-    payload
-) => {
+export const parseSendMessagePayload: PayloadParser<SendMessagePayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -392,9 +369,7 @@ export const parseSendMessagePayload: PayloadParser<SendMessagePayload> = (
     });
 };
 
-export const parseStartStrokePayload: PayloadParser<StartStrokePayload> = (
-    payload
-) => {
+export const parseStartStrokePayload: PayloadParser<StartStrokePayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {
@@ -419,9 +394,7 @@ export const parseStartStrokePayload: PayloadParser<StartStrokePayload> = (
     return ok({ roomCode, ...point, color, size });
 };
 
-export const parseDrawStrokePayload: PayloadParser<DrawStrokePayload> = (
-    payload
-) => {
+export const parseDrawStrokePayload: PayloadParser<DrawStrokePayload> = (payload) => {
     const room = readRoomPayload(payload);
 
     if (!room.success || !room.data) {

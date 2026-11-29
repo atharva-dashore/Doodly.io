@@ -53,7 +53,9 @@ export function subscribeMuted(listener: () => void): () => void {
 function audio(): AudioContext | null {
     if (typeof window === "undefined") return null;
     if (!context) {
-        const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const Ctor =
+            window.AudioContext ??
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctor) return null;
         context = new Ctor();
     }
@@ -62,7 +64,14 @@ function audio(): AudioContext | null {
 }
 
 /** One enveloped oscillator note. */
-function note(ctx: AudioContext, freq: number, start: number, duration: number, type: OscillatorType = "triangle", gain = 0.16) {
+function note(
+    ctx: AudioContext,
+    freq: number,
+    start: number,
+    duration: number,
+    type: OscillatorType = "triangle",
+    gain = 0.16
+) {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
     osc.type = type;

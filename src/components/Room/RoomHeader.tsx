@@ -45,12 +45,7 @@ export default function RoomHeader({ room, isDrawer, hasGuessed, secondsLeft, dr
     );
 }
 
-function Centre({
-    room,
-    isDrawer,
-    hasGuessed,
-    drawerName,
-}: Omit<RoomHeaderProps, "secondsLeft">) {
+function Centre({ room, isDrawer, hasGuessed, drawerName }: Omit<RoomHeaderProps, "secondsLeft">) {
     switch (room.gameState) {
         case GAME_STATE.LOBBY:
             return <p className="text-lg font-extrabold text-blue">Lobby — waiting to start</p>;
@@ -68,7 +63,15 @@ function Centre({
 }
 
 /** The word as tiles: blue letters, hidden slots as rules, purple once you know it. */
-function WordHint({ room, isDrawer, hasGuessed }: { room: PublicRoom; isDrawer: boolean; hasGuessed: boolean }) {
+function WordHint({
+    room,
+    isDrawer,
+    hasGuessed,
+}: {
+    room: PublicRoom;
+    isDrawer: boolean;
+    hasGuessed: boolean;
+}) {
     const hint = room.wordHint ?? [];
     const letters = hint.filter((char) => /[A-Za-z0-9_]/.test(char)).length;
     const knows = isDrawer || hasGuessed || room.gameState === GAME_STATE.TURN_END;
@@ -91,7 +94,11 @@ function WordHint({ room, isDrawer, hasGuessed }: { room: PublicRoom; isDrawer: 
                     char === " " ? (
                         <span key={i} aria-hidden="true" className="w-[0.55em]" />
                     ) : char === "_" ? (
-                        <span key={i} aria-hidden="true" className="mx-[0.06em] inline-block h-[0.95em] w-[0.6em] border-b-[0.09em] border-current" />
+                        <span
+                            key={i}
+                            aria-hidden="true"
+                            className="mx-[0.06em] inline-block h-[0.95em] w-[0.6em] border-b-[0.09em] border-current"
+                        />
                     ) : (
                         <span key={i} aria-hidden="true" className="mx-[0.03em] inline-block lowercase">
                             {char}
@@ -110,7 +117,12 @@ function Clock({ seconds, total }: { seconds: number; total: number }) {
     const fraction = total > 0 ? Math.min(1, seconds / total) : 0;
 
     return (
-        <div className="flex flex-col items-end gap-1.5" role="timer" aria-live="off" aria-label={`${seconds} seconds left`}>
+        <div
+            className="flex flex-col items-end gap-1.5"
+            role="timer"
+            aria-live="off"
+            aria-label={`${seconds} seconds left`}
+        >
             <span
                 className={cn(
                     "font-display text-[38px] leading-none tabular-nums transition-colors",
@@ -121,7 +133,10 @@ function Clock({ seconds, total }: { seconds: number; total: number }) {
             </span>
             <span className="h-2.5 w-[180px] overflow-hidden rounded-full bg-blue-mist">
                 <span
-                    className={cn("block h-full rounded-full bg-pink transition-[width] duration-300 ease-linear", urgent && "animate-pulse")}
+                    className={cn(
+                        "block h-full rounded-full bg-pink transition-[width] duration-300 ease-linear",
+                        urgent && "animate-pulse"
+                    )}
                     style={{ width: `${fraction * 100}%` }}
                 />
             </span>

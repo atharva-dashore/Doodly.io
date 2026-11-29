@@ -13,11 +13,7 @@ interface ChatSocketDeps {
     services: RoomServices;
 }
 
-export function registerChatHandlers({
-    socket,
-    on,
-    services,
-}: ChatSocketDeps): void {
+export function registerChatHandlers({ socket, on, services }: ChatSocketDeps): void {
     const { io, roomManager, chatManager, gameManager, timerManager } = services;
 
     on(

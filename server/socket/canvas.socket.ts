@@ -19,11 +19,7 @@ interface CanvasSocketDeps {
  * payloads — they fire at high frequency and a rejection is an expected no-op.
  * Only the parsed, validated fields are relayed, never the raw client payload.
  */
-export function registerCanvasHandlers({
-    socket,
-    on,
-    services,
-}: CanvasSocketDeps): void {
+export function registerCanvasHandlers({ socket, on, services }: CanvasSocketDeps): void {
     const { io, roomManager, canvasManager } = services;
 
     const stroke = { rateLimit: "STROKE", silent: true, requirePlayer: true } as const;
@@ -56,19 +52,15 @@ export function registerCanvasHandlers({
         }
     );
 
-    on(
-        EVENTS.END_STROKE,
-        { parse: parseRoomCodePayload, ...stroke },
-        ({ roomCode }, playerId) => {
-            const room = roomManager.getRoom(roomCode);
+    on(EVENTS.END_STROKE, { parse: parseRoomCodePayload, ...stroke }, ({ roomCode }, playerId) => {
+        const room = roomManager.getRoom(roomCode);
 
-            if (!room || !canvasManager.endStroke(room, playerId).success) {
-                return;
-            }
-
-            socket.to(roomCode).emit(EVENTS.END_STROKE);
+        if (!room || !canvasManager.endStroke(room, playerId).success) {
+            return;
         }
-    );
+
+        socket.to(roomCode).emit(EVENTS.END_STROKE);
+    });
 
     on(
         EVENTS.CLEAR_CANVAS,

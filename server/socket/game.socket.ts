@@ -1,16 +1,10 @@
 import { Socket } from "socket.io";
 import { EVENTS } from "../../shared/event";
 import { ROOM_ERRORS } from "../../shared/error";
-import {
-    emitRoomState,
-    schedulePhaseTimer,
-} from "../utils/broadcastRoom";
+import { emitRoomState, schedulePhaseTimer } from "../utils/broadcastRoom";
 import { RoomServices } from "../utils/roomMembership";
 import { GuardedOn } from "./guard";
-import {
-    parseRoomCodePayload,
-    parseSelectWordPayload,
-} from "../validation/payloads";
+import { parseRoomCodePayload, parseSelectWordPayload } from "../validation/payloads";
 
 interface GameSocketDeps {
     socket: Socket;
@@ -18,11 +12,7 @@ interface GameSocketDeps {
     services: RoomServices;
 }
 
-export function registerGameHandlers({
-    socket,
-    on,
-    services,
-}: GameSocketDeps): void {
+export function registerGameHandlers({ socket, on, services }: GameSocketDeps): void {
     const { io, roomManager, gameManager, timerManager } = services;
 
     const roomNotFound = () =>

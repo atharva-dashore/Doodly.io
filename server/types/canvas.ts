@@ -18,6 +18,4 @@ export interface ClearCanvasPayload {
 
 /** In-memory record of a drawing op, kept per room for the duration of a turn. */
 export type CanvasOp =
-    | ({ type: "start" } & StrokeStartData)
-    | ({ type: "draw" } & StrokePointData)
-    | { type: "end" };
+    ({ type: "start" } & StrokeStartData) | ({ type: "draw" } & StrokePointData) | { type: "end" };

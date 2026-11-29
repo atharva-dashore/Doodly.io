@@ -51,7 +51,10 @@ export default function ChatPanel({ messages, selfId, mode, onSend }: ChatPanelP
     };
 
     return (
-        <section aria-labelledby="chat-title" className="flex h-full min-h-0 flex-col rounded-[22px] bg-panel shadow-[var(--shadow-panel)]">
+        <section
+            aria-labelledby="chat-title"
+            className="flex h-full min-h-0 flex-col rounded-[22px] bg-panel shadow-[var(--shadow-panel)]"
+        >
             <h2 id="chat-title" className="px-4 pb-1 pt-4 font-display text-[26px] leading-none text-blue">
                 {mode === "guess" ? "guesses" : "chat"}
             </h2>
@@ -130,8 +133,15 @@ function MessageLine({ message, own }: { message: ChatMessage; own: boolean }) {
     const hidden = message.audience === CHAT_AUDIENCE.PRIVATE;
 
     return (
-        <span className={cn("block", insider && "rounded-xl bg-overlap/10 px-3 py-1.5", hidden && "opacity-75")}>
-            <b className={cn(insider ? "text-overlap" : "text-blue", own && "underline decoration-2 underline-offset-2")}>
+        <span
+            className={cn("block", insider && "rounded-xl bg-overlap/10 px-3 py-1.5", hidden && "opacity-75")}
+        >
+            <b
+                className={cn(
+                    insider ? "text-overlap" : "text-blue",
+                    own && "underline decoration-2 underline-offset-2"
+                )}
+            >
                 {message.senderName}
             </b>{" "}
             <span className="text-ink">{message.message}</span>

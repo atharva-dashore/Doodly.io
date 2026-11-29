@@ -79,14 +79,11 @@ export class GameManager {
         room.currentDrawerId = room.drawerOrder[room.currentDrawerIndex];
         this.syncDrawerFlags(room);
 
-        room.wordOptions = this.wordProvider.getRandomWords(
-            room.settings.wordOptionCount,
-            {
-                exclude: [...room.usedWords],
-                customWords: room.settings.customWords,
-                customOnly: room.settings.customWordsOnly,
-            }
-        );
+        room.wordOptions = this.wordProvider.getRandomWords(room.settings.wordOptionCount, {
+            exclude: [...room.usedWords],
+            customWords: room.settings.customWords,
+            customOnly: room.settings.customWordsOnly,
+        });
         room.gameState = GAME_STATE.WORD_SELECTION;
         this.startPhaseTimer(room, room.wordSelectionDuration);
 
@@ -143,9 +140,7 @@ export class GameManager {
             this.addPoints(room, guesser.id, this.calculateGuessPoints(room));
         }
 
-        const drawer = room.currentDrawerId
-            ? room.players.get(room.currentDrawerId)
-            : undefined;
+        const drawer = room.currentDrawerId ? room.players.get(room.currentDrawerId) : undefined;
 
         if (drawer) {
             this.addPoints(room, drawer.id, GAME_CONFIG.DRAWER_POINTS_PER_GUESS);
@@ -177,10 +172,7 @@ export class GameManager {
         }
 
         const letterCount = [...word].filter((char) => GUESSABLE.test(char)).length;
-        const hintCount = Math.min(
-            room.settings.hintCount,
-            Math.floor(letterCount / 2)
-        );
+        const hintCount = Math.min(room.settings.hintCount, Math.floor(letterCount / 2));
         const durationMs = room.settings.turnDuration * 1000;
         const startedAt = room.phaseEndsAt - durationMs;
 
@@ -211,8 +203,7 @@ export class GameManager {
 
     /** When the room's single timer should next fire: the next hint or the phase end. */
     getNextTimerAt(room: Room): number | null {
-        const nextHint =
-            room.gameState === GAME_STATE.DRAWING ? room.hintSchedule[0] : undefined;
+        const nextHint = room.gameState === GAME_STATE.DRAWING ? room.hintSchedule[0] : undefined;
 
         if (nextHint !== undefined && room.phaseEndsAt !== null && nextHint < room.phaseEndsAt) {
             return nextHint;
@@ -246,10 +237,7 @@ export class GameManager {
             (player) => player.id !== room.currentDrawerId && player.isConnected
         );
 
-        return (
-            guessers.length > 0 &&
-            guessers.every((player) => room.guessedPlayerIds.has(player.id))
-        );
+        return guessers.length > 0 && guessers.every((player) => room.guessedPlayerIds.has(player.id));
     }
 
     /**
@@ -279,13 +267,9 @@ export class GameManager {
 
         const totalMs = room.settings.turnDuration * 1000;
         const remainingMs = room.phaseEndsAt - Date.now();
-        const remainingFraction =
-            totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
+        const remainingFraction = totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
 
-        return Math.round(
-            MIN_GUESS_POINTS +
-                (MAX_GUESS_POINTS - MIN_GUESS_POINTS) * remainingFraction
-        );
+        return Math.round(MIN_GUESS_POINTS + (MAX_GUESS_POINTS - MIN_GUESS_POINTS) * remainingFraction);
     }
 
     handleWordSelectionTimeout(room: Room): Result<Room> {
@@ -303,10 +287,7 @@ export class GameManager {
             };
         }
 
-        const autoSelectedWord =
-            room.wordOptions[
-                Math.floor(Math.random() * room.wordOptions.length)
-            ];
+        const autoSelectedWord = room.wordOptions[Math.floor(Math.random() * room.wordOptions.length)];
 
         return this.selectWord(room, room.currentDrawerId, autoSelectedWord);
     }
@@ -355,8 +336,7 @@ export class GameManager {
 
     /** True once the current drawer is the last in the current (also last) round. */
     private isLastTurn(room: Room): boolean {
-        const isLastDrawerInRound =
-            room.currentDrawerIndex + 1 >= room.drawerOrder.length;
+        const isLastDrawerInRound = room.currentDrawerIndex + 1 >= room.drawerOrder.length;
         const isLastRound = room.currentRound >= room.settings.maxRounds;
 
         return isLastDrawerInRound && isLastRound;
@@ -514,7 +494,6 @@ export class GameManager {
     }
 
     private startPhaseTimer(room: Room, durationSeconds: number): void {
-        room.remainingTime = durationSeconds;
         room.phaseDuration = durationSeconds;
         room.phaseEndsAt = Date.now() + durationSeconds * 1000;
     }

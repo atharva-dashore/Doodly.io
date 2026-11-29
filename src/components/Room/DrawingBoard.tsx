@@ -227,7 +227,10 @@ export default function DrawingBoard({ roomCode, canDraw, turnKey, status, child
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
                     onPointerCancel={onPointerUp}
-                    className={cn("block aspect-[8/5] w-full touch-none", canDraw ? "cursor-crosshair" : "cursor-default")}
+                    className={cn(
+                        "block aspect-[8/5] w-full touch-none",
+                        canDraw ? "cursor-crosshair" : "cursor-default"
+                    )}
                 />
                 {children}
             </div>
@@ -238,7 +241,11 @@ export default function DrawingBoard({ roomCode, canDraw, turnKey, status, child
                     aria-label="Drawing tools"
                     className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[22px] bg-panel px-4 py-2 shadow-[var(--shadow-panel)]"
                 >
-                    <div role="group" aria-label="Colour" className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+                    <div
+                        role="group"
+                        aria-label="Colour"
+                        className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5"
+                    >
                         {PALETTE.map((swatch) => {
                             const selected = !erasing && color === swatch.hex;
                             return (
@@ -279,7 +286,10 @@ export default function DrawingBoard({ roomCode, canDraw, turnKey, status, child
                                 <span
                                     aria-hidden="true"
                                     className="rounded-full bg-ink"
-                                    style={{ width: Math.min(26, option.px + 2), height: Math.min(26, option.px + 2) }}
+                                    style={{
+                                        width: Math.min(26, option.px + 2),
+                                        height: Math.min(26, option.px + 2),
+                                    }}
                                 />
                             </button>
                         ))}

@@ -19,7 +19,6 @@ type GameFields = Pick<
     | "revealedIndices"
     | "hintSchedule"
     | "wordSelectionDuration"
-    | "remainingTime"
     | "phaseDuration"
     | "phaseEndsAt"
 >;
@@ -42,7 +41,6 @@ export function createInitialGameFields(): GameFields {
         revealedIndices: new Set<number>(),
         hintSchedule: [],
         wordSelectionDuration: GAME_CONFIG.WORD_SELECTION_DURATION,
-        remainingTime: 0,
         phaseDuration: 0,
         phaseEndsAt: null,
     };
@@ -56,7 +54,6 @@ export function resetTurnFields(room: Room): void {
     room.turnScores.clear();
     room.revealedIndices.clear();
     room.hintSchedule = [];
-    room.remainingTime = 0;
     room.phaseDuration = 0;
     room.phaseEndsAt = null;
 }

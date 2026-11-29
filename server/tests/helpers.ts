@@ -1,6 +1,6 @@
 import { RoomSettings } from "../../shared/settings";
 import { CanvasManager } from "../managers/CanvasManager";
-import { ChatManager } from "../managers/chatManager";
+import { ChatManager } from "../managers/ChatManager";
 import { GameManager } from "../managers/GameManager";
 import { RoomManager } from "../managers/RoomManager";
 import { ProfanityFilter } from "../services/ProfanityFilter";
@@ -10,9 +10,7 @@ import { createPlayer } from "../utils/createPlayer";
 
 /** Deterministic word source: always the first `count` unused words, in order. */
 export class FixedWordProvider implements WordProvider {
-    constructor(
-        private readonly words: string[] = ["Apple", "Banana", "Cherry", "Ice Cream", "Kangaroo"]
-    ) {}
+    constructor(private readonly words: string[] = ["Apple", "Banana", "Cherry", "Ice Cream", "Kangaroo"]) {}
 
     getRandomWords(count: number, options: WordPickOptions = {}): string[] {
         const excluded = new Set((options.exclude ?? []).map((w) => w.toLowerCase()));
@@ -31,10 +29,7 @@ export interface TestGame {
 }
 
 /** A lobby room with the given players (first one hosts), wired to fresh managers. */
-export function createTestGame(
-    names: string[],
-    settings: Partial<RoomSettings> = {}
-): TestGame {
+export function createTestGame(names: string[], settings: Partial<RoomSettings> = {}): TestGame {
     const roomManager = new RoomManager();
     const canvasManager = new CanvasManager();
     const gameManager = new GameManager(new FixedWordProvider(), canvasManager);

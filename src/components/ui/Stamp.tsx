@@ -25,7 +25,15 @@ const KIND: Record<StampKind, { className: string; icon?: IconName }> = {
     waiting: { className: "border-[1.5px] border-dashed border-ink-faint text-ink-muted" },
 };
 
-export function Stamp({ kind, children, className }: { kind: StampKind; children: ReactNode; className?: string }) {
+export function Stamp({
+    kind,
+    children,
+    className,
+}: {
+    kind: StampKind;
+    children: ReactNode;
+    className?: string;
+}) {
     const { className: kindClass, icon } = KIND[kind];
 
     return (

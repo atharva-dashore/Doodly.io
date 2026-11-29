@@ -37,10 +37,7 @@ export interface GuardedOn {
 
 const log = createLogger("socket");
 
-export function createGuardedOn(
-    socket: Socket,
-    limiter: RateLimiter
-): GuardedOn {
+export function createGuardedOn(socket: Socket, limiter: RateLimiter): GuardedOn {
     return (<T>(
         event: string,
         { parse, rateLimit, silent = false, requirePlayer = false }: GuardOptions<T>,

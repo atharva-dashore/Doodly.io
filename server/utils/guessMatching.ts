@@ -34,11 +34,7 @@ function editDistanceWithin(a: string, b: string, max: number): number {
 
         for (let j = 1; j <= b.length; j++) {
             const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-            current[j] = Math.min(
-                previous[j] + 1,
-                current[j - 1] + 1,
-                previous[j - 1] + cost
-            );
+            current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
             rowMin = Math.min(rowMin, current[j]);
         }
 

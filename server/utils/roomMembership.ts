@@ -2,18 +2,14 @@ import { Server, Socket } from "socket.io";
 import { EVENTS } from "../../shared/event";
 import { RECONNECT_GRACE_MS } from "../config/env";
 import { CanvasManager } from "../managers/CanvasManager";
-import { ChatManager } from "../managers/chatManager";
+import { ChatManager } from "../managers/ChatManager";
 import { GameManager } from "../managers/GameManager";
 import { RoomManager } from "../managers/RoomManager";
 import { SessionManager } from "../managers/SessionManager";
 import { TimerManager } from "../managers/TimerManager";
 import { announce } from "./broadcastChat";
 import { createLogger } from "./logger";
-import {
-    emitRoomState,
-    getSocketPlayerId,
-    schedulePhaseTimer,
-} from "./broadcastRoom";
+import { emitRoomState, getSocketPlayerId, schedulePhaseTimer } from "./broadcastRoom";
 
 const log = createLogger("room");
 
@@ -63,20 +59,9 @@ export function bindSocketToSeat(
  */
 export type RemovalReason = "left" | "kicked" | "voted";
 
-export function removePlayer(
-    services: RoomServices,
-    playerId: string,
-    reason: RemovalReason = "left"
-): void {
-    const {
-        io,
-        roomManager,
-        sessionManager,
-        gameManager,
-        timerManager,
-        canvasManager,
-        chatManager,
-    } = services;
+export function removePlayer(services: RoomServices, playerId: string, reason: RemovalReason = "left"): void {
+    const { io, roomManager, sessionManager, gameManager, timerManager, canvasManager, chatManager } =
+        services;
 
     const roomCode = roomManager.getPlayerRoom(playerId);
 
@@ -141,12 +126,8 @@ export function removePlayer(
  * A socket dropped. Its player keeps their seat (shown as away) for the
  * grace period, so a refresh or network blip doesn't cost them the game.
  */
-export function handleSocketDisconnect(
-    services: RoomServices,
-    socket: Socket
-): void {
-    const { io, roomManager, sessionManager, gameManager, timerManager } =
-        services;
+export function handleSocketDisconnect(services: RoomServices, socket: Socket): void {
+    const { io, roomManager, sessionManager, gameManager, timerManager } = services;
     const playerId = getSocketPlayerId(socket);
 
     // Not seated, or the seat already moved to a newer socket.
@@ -167,9 +148,5 @@ export function handleSocketDisconnect(
         schedulePhaseTimer(io, roomManager, gameManager, timerManager, room);
     }
 
-    sessionManager.scheduleRemoval(
-        playerId,
-        RECONNECT_GRACE_MS,
-        () => removePlayer(services, playerId)
-    );
+    sessionManager.scheduleRemoval(playerId, RECONNECT_GRACE_MS, () => removePlayer(services, playerId));
 }

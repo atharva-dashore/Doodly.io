@@ -35,17 +35,39 @@ describe("payload parsers", () => {
     });
 
     test("strokes: only known fields survive, coordinates clamp, bad style rejected", () => {
-        const ok = parseStartStrokePayload({ roomCode: "AB12CD", x: 9999, y: -5, color: "#ff0000", size: 8, evil: 1 });
+        const ok = parseStartStrokePayload({
+            roomCode: "AB12CD",
+            x: 9999,
+            y: -5,
+            color: "#ff0000",
+            size: 8,
+            evil: 1,
+        });
         assert.deepEqual(ok.data, { roomCode: "AB12CD", x: 800, y: 0, color: "#ff0000", size: 8 });
 
-        assert.equal(parseStartStrokePayload({ roomCode: "AB12CD", x: 1, y: 1, color: "red", size: 8 }).success, false);
-        assert.equal(parseStartStrokePayload({ roomCode: "AB12CD", x: 1, y: 1, color: "#000000", size: 999 }).success, false);
-        assert.equal(parseStartStrokePayload({ roomCode: "AB12CD", x: NaN, y: 1, color: "#000000", size: 4 }).success, false);
+        assert.equal(
+            parseStartStrokePayload({ roomCode: "AB12CD", x: 1, y: 1, color: "red", size: 8 }).success,
+            false
+        );
+        assert.equal(
+            parseStartStrokePayload({ roomCode: "AB12CD", x: 1, y: 1, color: "#000000", size: 999 }).success,
+            false
+        );
+        assert.equal(
+            parseStartStrokePayload({ roomCode: "AB12CD", x: NaN, y: 1, color: "#000000", size: 4 }).success,
+            false
+        );
     });
 
     test("chat text is normalized; non-strings rejected", () => {
-        assert.equal(parseSendMessagePayload({ roomCode: "AB12CD", message: "hi‮  there" }).data?.message, "hi there");
-        assert.equal(parseSendMessagePayload({ roomCode: "AB12CD", message: { x: 1 } }).error, "INVALID_PAYLOAD");
+        assert.equal(
+            parseSendMessagePayload({ roomCode: "AB12CD", message: "hi‮  there" }).data?.message,
+            "hi there"
+        );
+        assert.equal(
+            parseSendMessagePayload({ roomCode: "AB12CD", message: { x: 1 } }).error,
+            "INVALID_PAYLOAD"
+        );
     });
 
     test("settings: ranges and types checked, custom words cleaned", () => {
@@ -56,7 +78,8 @@ describe("payload parsers", () => {
         assert.equal(parse({ hintCount: "3" }).error, "INVALID_SETTING");
         assert.deepEqual(parse({ maxRounds: 4 }).data?.settings, { maxRounds: 4 });
         assert.deepEqual(
-            parse({ customWords: ["Moon", "moon", "x", "fuck", "<b>", " Dragon-Fly "] }).data?.settings.customWords,
+            parse({ customWords: ["Moon", "moon", "x", "fuck", "<b>", " Dragon-Fly "] }).data?.settings
+                .customWords,
             ["Moon", "Dragon-Fly"]
         );
     });

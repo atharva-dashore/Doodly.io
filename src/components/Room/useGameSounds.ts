@@ -9,7 +9,12 @@ import type { PublicRoom } from "../../../shared/room";
  * lines (correct / close guesses, joins) and the last-five-seconds tick.
  * Messages present on mount (history after a refresh) stay silent.
  */
-export function useGameSounds(room: PublicRoom, messages: ChatMessage[], selfId: string | undefined, secondsLeft: number) {
+export function useGameSounds(
+    room: PublicRoom,
+    messages: ChatMessage[],
+    selfId: string | undefined,
+    secondsLeft: number
+) {
     const phaseRef = useRef(room.gameState);
     const seenRef = useRef<Set<string> | null>(null);
     const tickRef = useRef<number | null>(null);
@@ -40,9 +45,19 @@ export function useGameSounds(room: PublicRoom, messages: ChatMessage[], selfId:
 
             if (message.type === CHAT_MESSAGE_TYPE.CLOSE_GUESS) {
                 play("close");
-            } else if (message.type === CHAT_MESSAGE_TYPE.SYSTEM && message.message.endsWith("guessed the word!")) {
-                play(selfName && message.message.startsWith(`${selfName} guessed`) ? "correct" : "someoneGuessed");
-            } else if (message.type === CHAT_MESSAGE_TYPE.SYSTEM && message.message.endsWith("joined the room.")) {
+            } else if (
+                message.type === CHAT_MESSAGE_TYPE.SYSTEM &&
+                message.message.endsWith("guessed the word!")
+            ) {
+                play(
+                    selfName && message.message.startsWith(`${selfName} guessed`)
+                        ? "correct"
+                        : "someoneGuessed"
+                );
+            } else if (
+                message.type === CHAT_MESSAGE_TYPE.SYSTEM &&
+                message.message.endsWith("joined the room.")
+            ) {
                 play("join");
             }
         }
