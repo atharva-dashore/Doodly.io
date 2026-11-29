@@ -1,0 +1,25 @@
+# Render Blueprint for the game server (the Next.js frontend is on Vercel).
+# Docs: https://render.com/docs/blueprint-spec
+#
+# An existing service created in the dashboard is NOT changed by this file
+# on its own. Either copy these settings into that service's Settings page,
+# or create the service from this Blueprint (New → Blueprint) and point the
+# frontend's NEXT_PUBLIC_SOCKET_URL at it.
+services:
+  - type: web
+    name: doodly-server
+    runtime: node
+    buildCommand: npm ci
+    # Not `npm run server` — that's the auto-restarting dev mode.
+    startCommand: npm run start:server
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # CLIENT_ORIGIN is optional: https://doodly-io.vercel.app and
+      # http://localhost:3000 are allowed by default. Setting it replaces
+      # those defaults, so list every frontend URL you need.
+      # - key: CLIENT_ORIGIN
+      #   value: https://doodly-io.vercel.app
