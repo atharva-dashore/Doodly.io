@@ -1,21 +1,31 @@
-import React from 'react'
 import { PublicRoom } from '../../../../shared/room'
 
 type GameOverProps = {
     room: PublicRoom;
+    isHost: boolean;
+    /** Seconds until the server returns everyone to the lobby. */
+    timeLeft: number;
+    onReturnToLobby: () => void;
 };
 
-const gameOver = ({ room }: GameOverProps) => {
+const GameOver = ({ room, isHost, timeLeft, onReturnToLobby }: GameOverProps) => {
+    const standings = [...room.players].sort((a, b) => b.score - a.score)
+    const topScore = standings[0]?.score ?? 0
+    // Everyone sharing the top score wins — ties are shown as ties.
+    const winners = standings.filter((player) => player.score === topScore)
+    const isTie = winners.length > 1
+
     return (
 
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4">
-            <div className="text-black p-4 sm:p-6 rounded-md w-full max-w-[420px] max-h-full overflow-y-auto">
+            <div className="bg-[#FDF8ED] text-[#173B63] p-4 sm:p-6 rounded-md w-full max-w-[420px] max-h-full overflow-y-auto">
                 <h2 className="text-2xl font-bold text-center">
                     Game Over
                 </h2>
 
                 <p className="text-center mt-2">
-                    Winner: {room.players[0]?.username}
+                    {isTie ? "Tie: " : "Winner: "}
+                    {winners.map((player) => player.username).join(" & ")}
                 </p>
 
                 <div className="mt-6">
@@ -24,25 +34,33 @@ const gameOver = ({ room }: GameOverProps) => {
                         <span>Final Score</span>
                     </div>
 
-                    {[...room.players]
-                        .sort((a, b) => b.score - a.score)
-                        .map((player) => (
-                            <div
-                                key={player.id}
-                                className="flex justify-between py-2"
-                            >
-                                <span>{player.username}</span>
-                                <span>{player.score}</span>
-                            </div>
-                        ))}
+                    {standings.map((player) => (
+                        <div
+                            key={player.id}
+                            className="flex justify-between py-2"
+                        >
+                            <span>{player.username}</span>
+                            <span>{player.score}</span>
+                        </div>
+                    ))}
                 </div>
 
-                <button className="mt-6 w-full border bg-white/55 py-2">
-                    Back to Lobby
-                </button>
+                {isHost ? (
+                    <button
+                        type="button"
+                        onClick={onReturnToLobby}
+                        className="mt-6 w-full border border-[#173B63] py-2 hover:bg-[#173B63]/10"
+                    >
+                        Back to Lobby ({timeLeft}s)
+                    </button>
+                ) : (
+                    <p className="mt-6 text-center text-sm">
+                        Returning to lobby in {timeLeft}s…
+                    </p>
+                )}
             </div>
         </div>
     )
 }
 
-export default gameOver
+export default GameOver

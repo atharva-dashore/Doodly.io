@@ -1,24 +1,33 @@
 export const EVENTS = {
   CREATE_ROOM: "create-room",
-  ROOM_CREATED: "room-created",
-
   JOIN_ROOM: "join-room",
   QUICK_JOIN: "quick-join",
-  PLAYER_JOINED: "player-joined",
 
   GET_ROOM: "get-room",
   ROOM_STATE: "room-state",
 
-  PLAYER_READY: "player-ready",
+  /** Server → client: your seat's credentials, sent on every create/join/resume. */
+  SESSION: "session",
+  /** Client → server: reclaim a seat after a refresh or dropped connection. */
+  RESUME_SESSION: "resume-session",
+  /** Server → client: the token no longer matches a seat in that room. */
+  SESSION_INVALID: "session-invalid",
+  /** Server → client: this seat was resumed from another tab/connection. */
+  SESSION_REPLACED: "session-replaced",
+
   TOGGLE_READY: "toggle-ready",
 
+  UPDATE_SETTINGS: "update-settings",
+  KICK_PLAYER: "kick-player",
+  /** Server → client: the host removed you from the room. */
+  KICKED: "kicked",
+
   START_GAME: "start-game",
+  RETURN_TO_LOBBY: "return-to-lobby",
   SELECT_WORD: "select-word",
 
   LEAVE_ROOM: "leave-room",
   LEFT_ROOM: "left-room",
-
-  ROOM_DELETED: "room-deleted",
 
   SEND_MESSAGE: "send-message",
   NEW_MESSAGE: "new-message",
@@ -27,15 +36,10 @@ export const EVENTS = {
   DRAW_STROKE: "draw-stroke",
   END_STROKE: "end-stroke",
   CLEAR_CANVAS: "clear-canvas",
+  GET_CANVAS: "get-canvas",
+  CANVAS_SNAPSHOT: "canvas-snapshot",
+
+  CHAT_HISTORY: "chat-history",
 
   ERROR: "error",
-
-
-  // Development
-  DEBUG_START_TURN: "debug-start-turn",
-  DEBUG_END_TURN: "debug-end-turn",
-  DEBUG_NEXT_ROUND: "debug-next-round",
-  DEBUG_END_GAME: "debug-end-game",
-
-
 } as const;

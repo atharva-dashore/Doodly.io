@@ -1,20 +1,32 @@
 import { Result } from "../../shared/result";
 import { Player } from "../types/player";
-import { Room } from "../types/room";
+import { CreateRoomOptions, Room } from "../types/room";
 import { generateRoomCode } from "../utils/generateRoomCode";
-import { ROOM_ERRORS } from "../../shared/error";
-import { GAME_CONFIG } from "../../shared/game";
-import { isGameInProgress } from "../../shared/gameState";
+import { GAME_ERRORS, ROOM_ERRORS, SETTINGS_ERRORS } from "../../shared/error";
+import { DEFAULT_ROOM_SETTINGS, RoomSettings, SETTINGS_LIMITS } from "../../shared/settings";
+import { GAME_STATE } from "../../shared/gameState";
 import { createInitialGameFields } from "../utils/gameDefaults";
+
+const DEFAULT_ROOM_OPTIONS: CreateRoomOptions = {
+    isPrivate: true,
+    allowMidGameJoin: false,
+};
+
+/** Quick Join always creates/fills open public rooms. */
+const PUBLIC_ROOM_OPTIONS: CreateRoomOptions = {
+    isPrivate: false,
+    allowMidGameJoin: true,
+};
 
 export class RoomManager {
     private rooms = new Map<string, Room>();
 
+    /** playerId → roomCode. A player is in exactly one room. */
     private playerRooms = new Map<string, string>();
 
     toggleReady(
         roomCode: string,
-        socketId: string,
+        playerId: string,
         isReady: boolean
     ): Result<Room> {
         const room = this.rooms.get(roomCode);
@@ -26,12 +38,20 @@ export class RoomManager {
             };
         }
 
-        const player = room.players.get(socketId);
+        const player = room.players.get(playerId);
 
         if (!player) {
             return {
                 success: false,
                 error: ROOM_ERRORS.PLAYER_NOT_FOUND,
+            };
+        }
+
+        // Readiness only gates starting a game; it means nothing mid-game.
+        if (room.gameState !== GAME_STATE.LOBBY) {
+            return {
+                success: false,
+                error: GAME_ERRORS.INVALID_GAME_STATE,
             };
         }
 
@@ -43,7 +63,17 @@ export class RoomManager {
         };
     }
 
-    createRoom(host: Player): Room {
+    createRoom(
+        host: Player,
+        options: CreateRoomOptions = DEFAULT_ROOM_OPTIONS
+    ): Result<Room> {
+        if (this.playerRooms.has(host.id)) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.ALREADY_IN_ROOM,
+            };
+        }
+
         let roomCode = generateRoomCode();
 
         while (this.rooms.has(roomCode)) {
@@ -57,10 +87,14 @@ export class RoomManager {
 
         const room: Room = {
             roomCode,
-            hostSocketId: host.id,
+            hostId: host.id,
             players: new Map([[hostPlayer.id, hostPlayer]]),
-            maxPlayers: GAME_CONFIG.MAX_PLAYERS,
-            allowMidGameJoin: true,
+            isPrivate: options.isPrivate,
+            settings: {
+                ...DEFAULT_ROOM_SETTINGS,
+                customWords: [...DEFAULT_ROOM_SETTINGS.customWords],
+            },
+            allowMidGameJoin: options.allowMidGameJoin,
             createdAt: new Date(),
             ...createInitialGameFields(),
         };
@@ -68,21 +102,25 @@ export class RoomManager {
         this.rooms.set(roomCode, room);
         this.playerRooms.set(host.id, room.roomCode);
 
-        // console.log([...this.rooms.keys()])
-
-        return room;
+        return {
+            success: true,
+            data: room,
+        };
     }
 
     getRoom(roomCode: string) {
         return this.rooms.get(roomCode);
     }
 
-
     joinRoom(roomCode: string, player: Player): Result<Room> {
+        if (this.playerRooms.has(player.id)) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.ALREADY_IN_ROOM,
+            };
+        }
+
         const room = this.rooms.get(roomCode);
-
-        // console.log([...this.rooms.keys()]);
-
 
         if (!room) {
             return {
@@ -91,15 +129,17 @@ export class RoomManager {
             };
         }
 
-        if (room.players.size >= GAME_CONFIG.MAX_PLAYERS) {
+        if (room.players.size >= room.settings.maxPlayers) {
             return {
                 success: false,
                 error: ROOM_ERRORS.ROOM_FULL,
             };
         }
 
+        const requestedName = player.username.toLowerCase();
         const usernameExists = [...room.players.values()].some(
-            (existingPlayer) => existingPlayer.username === player.username
+            (existingPlayer) =>
+                existingPlayer.username.toLowerCase() === requestedName
         );
 
         if (usernameExists) {
@@ -109,7 +149,7 @@ export class RoomManager {
             };
         }
 
-        if (room.isGameStarted) {
+        if (room.isGameStarted && !room.allowMidGameJoin) {
             return {
                 success: false,
                 error: ROOM_ERRORS.GAME_ALREADY_STARTED,
@@ -124,32 +164,53 @@ export class RoomManager {
         room.players.set(newPlayer.id, newPlayer);
         this.playerRooms.set(player.id, room.roomCode);
 
+        // A mid-game joiner guesses from now on and takes a drawing turn at
+        // the end of the current rotation.
+        if (room.isGameStarted) {
+            room.drawerOrder.push(newPlayer.id);
+        }
+
         return {
             success: true,
             data: room,
         };
     }
 
+    /**
+     * Places the player in the fullest open public room they can join (so
+     * public games fill up instead of fragmenting), or creates a new public
+     * room with them as host when none fits. Never touches private rooms.
+     */
+    quickJoin(player: Player): Result<Room> {
+        const candidates = [...this.rooms.values()]
+            .filter(
+                (room) =>
+                    !room.isPrivate &&
+                    room.players.size < room.settings.maxPlayers &&
+                    (!room.isGameStarted || room.allowMidGameJoin)
+            )
+            .sort((a, b) => b.players.size - a.players.size);
 
-    quickJoin(): Room | null {
-        for (const room of this.rooms.values()) {
-            if (room.players.size >= room.maxPlayers) continue;
+        for (const room of candidates) {
+            const result = this.joinRoom(room.roomCode, player);
 
-            if (
-                room.gameState === "LOBBY" ||
-                (isGameInProgress(room.gameState) && room.allowMidGameJoin)
-            ) {
-                return room;
+            if (result.success) {
+                return result;
+            }
+
+            // Name clash in this room — try the next one. Anything else
+            // (e.g. ALREADY_IN_ROOM) would fail every room the same way.
+            if (result.error !== ROOM_ERRORS.USERNAME_TAKEN) {
+                return result;
             }
         }
 
-        return null;
+        return this.createRoom(player, PUBLIC_ROOM_OPTIONS);
     }
-
 
     startGame(
         roomCode: string,
-        hostSocketId: string
+        hostId: string
     ): Result<Room> {
         const room = this.rooms.get(roomCode);
 
@@ -160,10 +221,17 @@ export class RoomManager {
             };
         }
 
-        if (room.hostSocketId !== hostSocketId) {
+        if (room.hostId !== hostId) {
             return {
                 success: false,
                 error: ROOM_ERRORS.NOT_HOST,
+            };
+        }
+
+        if (room.isGameStarted) {
+            return {
+                success: false,
+                error: ROOM_ERRORS.GAME_ALREADY_STARTED,
             };
         }
 
@@ -185,21 +253,14 @@ export class RoomManager {
             };
         }
 
-        if (room.isGameStarted) {
-            return {
-                success: false,
-                error: ROOM_ERRORS.GAME_ALREADY_STARTED,
-            };
-        }
-
         return {
             success: true,
             data: room,
         };
     }
 
-
-    leaveRoom(roomCode: string, socketId: string): Result<Room | null> {
+    /** Returns the updated room, or `data: null` when the room was emptied and deleted. */
+    leaveRoom(roomCode: string, playerId: string): Result<Room | null> {
         const room = this.rooms.get(roomCode);
 
         if (!room) {
@@ -209,7 +270,7 @@ export class RoomManager {
             };
         }
 
-        const player = room.players.get(socketId);
+        const player = room.players.get(playerId);
 
         if (!player) {
             return {
@@ -220,15 +281,11 @@ export class RoomManager {
 
         const wasHost = player.isHost;
 
-        // Remove player
-        room.players.delete(socketId);
-        this.playerRooms.delete(socketId);
-        console.log("player removed")
+        room.players.delete(playerId);
+        this.playerRooms.delete(playerId);
 
-        // Delete room if empty
         if (room.players.size === 0) {
             this.rooms.delete(roomCode);
-            console.log("Room Deleted")
 
             return {
                 success: true,
@@ -236,14 +293,12 @@ export class RoomManager {
             };
         }
 
-        // Promote a new host if needed
         if (wasHost) {
             const newHost = room.players.values().next().value;
 
             if (newHost) {
                 newHost.isHost = true;
-                room.hostSocketId = newHost.id;
-                console.log("Neww Host: ", newHost.id)
+                room.hostId = newHost.id;
             }
         }
 
@@ -253,12 +308,89 @@ export class RoomManager {
         };
     }
 
+    /**
+     * Host-only, lobby-only. `patch` has already been shape- and range-checked
+     * by the payload parser; this enforces the rules that depend on the room.
+     */
+    updateSettings(
+        roomCode: string,
+        playerId: string,
+        patch: Partial<RoomSettings>
+    ): Result<Room> {
+        const room = this.rooms.get(roomCode);
 
-    getPlayerRoom(socketId: string) {
-        return this.playerRooms.get(socketId);
+        if (!room) {
+            return { success: false, error: ROOM_ERRORS.ROOM_NOT_FOUND };
+        }
+
+        if (room.hostId !== playerId) {
+            return { success: false, error: ROOM_ERRORS.NOT_HOST };
+        }
+
+        if (room.gameState !== GAME_STATE.LOBBY) {
+            return { success: false, error: GAME_ERRORS.INVALID_GAME_STATE };
+        }
+
+        const next: RoomSettings = { ...room.settings, ...patch };
+
+        if (next.maxPlayers < room.players.size) {
+            return { success: false, error: SETTINGS_ERRORS.MAX_PLAYERS_TOO_LOW };
+        }
+
+        if (
+            next.customWordsOnly &&
+            next.customWords.length < SETTINGS_LIMITS.customWords.minForCustomOnly
+        ) {
+            return { success: false, error: SETTINGS_ERRORS.NOT_ENOUGH_CUSTOM_WORDS };
+        }
+
+        room.settings = next;
+
+        return { success: true, data: room };
     }
 
+    /** Host-only check for removing another player; the removal itself is the caller's. */
+    canKick(roomCode: string, hostId: string, targetId: string): Result<Room> {
+        const room = this.rooms.get(roomCode);
 
+        if (!room) {
+            return { success: false, error: ROOM_ERRORS.ROOM_NOT_FOUND };
+        }
+
+        if (room.hostId !== hostId) {
+            return { success: false, error: ROOM_ERRORS.NOT_HOST };
+        }
+
+        if (hostId === targetId) {
+            return { success: false, error: SETTINGS_ERRORS.CANNOT_KICK_SELF };
+        }
+
+        if (!room.players.has(targetId)) {
+            return { success: false, error: ROOM_ERRORS.PLAYER_NOT_FOUND };
+        }
+
+        return { success: true, data: room };
+    }
+
+    getRoomCount(): number {
+        return this.rooms.size;
+    }
+
+    getPlayerRoom(playerId: string) {
+        return this.playerRooms.get(playerId);
+    }
+
+    /** Flags a player as connected / in their reconnect grace period. */
+    setPlayerConnected(playerId: string, isConnected: boolean): Room | undefined {
+        const roomCode = this.playerRooms.get(playerId);
+        const room = roomCode ? this.rooms.get(roomCode) : undefined;
+        const player = room?.players.get(playerId);
+
+        if (!room || !player) {
+            return undefined;
+        }
+
+        player.isConnected = isConnected;
+        return room;
+    }
 }
-
-

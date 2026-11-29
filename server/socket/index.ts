@@ -1,47 +1,40 @@
 import { Server } from "socket.io";
-import { canvasManager, chatManager, gameManager, roomManager, timerManager } from "../context";
+import {
+    canvasManager,
+    chatManager,
+    gameManager,
+    roomManager,
+    sessionManager,
+    timerManager,
+} from "../context";
+import { RateLimiter } from "../utils/rateLimiter";
+import { RoomServices } from "../utils/roomMembership";
 import { registerCanvasHandlers } from "./canvas.socket";
 import { registerChatHandlers } from "./chat.socket";
 import { registerGameHandlers } from "./game.socket";
+import { createGuardedOn } from "./guard";
 import { registerRoomHandlers } from "./room.socket";
 
 export function registerSockets(io: Server): void {
+    const services: RoomServices = {
+        io,
+        roomManager,
+        sessionManager,
+        gameManager,
+        timerManager,
+        canvasManager,
+        chatManager,
+    };
+
     io.on("connection", (socket) => {
-        console.log("Connected:", socket.id);
+        // One limiter per connection; shared by every handler domain so
+        // related events (e.g. create/join/quick-join) draw from one bucket.
+        const on = createGuardedOn(socket, new RateLimiter());
+        const deps = { socket, on, services };
 
-        registerRoomHandlers({
-            io,
-            socket,
-            roomManager,
-            timerManager,
-        });
-
-        registerGameHandlers({
-            io,
-            socket,
-            roomManager,
-            gameManager,
-            timerManager,
-        });
-
-        registerChatHandlers({
-            io,
-            socket,
-            roomManager,
-            chatManager,
-            gameManager,
-            timerManager,
-        });
-
-        registerCanvasHandlers({
-            io,
-            socket,
-            roomManager,
-            canvasManager,
-        });
-
-        socket.on("disconnect", () => {
-            console.log("Disconnected:", socket.id);
-        });
+        registerRoomHandlers(deps);
+        registerGameHandlers(deps);
+        registerChatHandlers(deps);
+        registerCanvasHandlers(deps);
     });
 }

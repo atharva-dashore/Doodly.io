@@ -39,13 +39,14 @@ export default function PlayersPanel({
                 {players.map((player, index) => {
                     const isSelf = player.id === currentSocketId;
 
-                    // Show "Ready" button ONLY if in lobby, for the current user, and they aren't ready yet
-                    const showReadyButton = isLobby && isSelf && !player.isReady;
+                    // In the lobby, the current user gets a Ready / Unready toggle.
+                    const showReadyButton = isLobby && isSelf;
 
                     return (
                         <div
                             key={player.id}
-                            className={`p-1.5 lg:p-2 flex gap-1.5 lg:gap-2 items-center text-sm lg:text-base xl:text-lg ${raleway600.className}`}
+                            className={`p-1.5 lg:p-2 flex gap-1.5 lg:gap-2 items-center text-sm lg:text-base xl:text-lg ${raleway600.className} ${player.isConnected ? "" : "opacity-50"}`}
+                            title={player.isConnected ? undefined : "Reconnecting…"}
                         >
                             <span className="text-sm lg:text-base xl:text-xl">{index + 1}.</span>
 
@@ -66,6 +67,11 @@ export default function PlayersPanel({
                                     {player.isHost && (
                                         <Crown className="text-yellow-400 w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
                                     )}
+                                    {!player.isConnected && (
+                                        <span className="text-white/70 text-xs lg:text-sm shrink-0">
+                                            (away)
+                                        </span>
+                                    )}
                                     {player.isDrawer && (
                                         <span className="text-orange-500 text-xs lg:text-sm shrink-0">
                                             (Drawer)
@@ -80,7 +86,7 @@ export default function PlayersPanel({
                                         onClick={onReady}
                                         className="text-xs lg:text-sm border p-1 px-2 hover:bg-gray-50/10 transition-all shrink-0"
                                     >
-                                        Ready
+                                        {player.isReady ? "Unready" : "Ready"}
                                     </button>
                                 ) : (
                                     <span className="text-sm lg:text-base xl:text-xl shrink-0">{player.score ?? 0}</span>

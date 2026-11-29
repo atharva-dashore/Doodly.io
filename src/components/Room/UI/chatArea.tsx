@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { raleway, raleway600 } from "@/lib/fonts";
 import { Send, X } from "lucide-react";
-import { CHAT_CONFIG, CHAT_MESSAGE_TYPE, ChatMessage } from "../../../../shared/chat";
+import { CHAT_AUDIENCE, CHAT_CONFIG, CHAT_MESSAGE_TYPE, ChatMessage } from "../../../../shared/chat";
 
 type ChatAreaProps = {
     messages: ChatMessage[];
@@ -41,18 +41,34 @@ const ChatArea = ({ messages, onSendMessage, isOpen = false, onClose }: ChatArea
             </div>
 
             <div className={`border-0 border-emerald-500 flex flex-col gap-2 lg:gap-3 flex-1 min-h-0 p-2 lg:p-3 overflow-y-auto text-xs lg:text-sm xl:text-base ${raleway.className}`}>
-                {messages.map((chat) =>
-                    chat.type === CHAT_MESSAGE_TYPE.SYSTEM ? (
-                        <div key={chat.id} className="text-center italic text-white/60">
-                            {chat.message}
-                        </div>
-                    ) : (
-                        <div key={chat.id}>
+                {messages.map((chat) => {
+                    if (chat.type === CHAT_MESSAGE_TYPE.SYSTEM) {
+                        return (
+                            <div key={chat.id} className="text-center italic text-white/60">
+                                {chat.message}
+                            </div>
+                        );
+                    }
+
+                    // Private nudge: only this player sees it.
+                    if (chat.type === CHAT_MESSAGE_TYPE.CLOSE_GUESS) {
+                        return (
+                            <div key={chat.id} className="text-center italic text-amber-300">
+                                {chat.message}
+                            </div>
+                        );
+                    }
+
+                    // Only the drawer and players who already guessed can see these.
+                    const isInsiderChat = chat.audience === CHAT_AUDIENCE.GUESSED;
+
+                    return (
+                        <div key={chat.id} className={isInsiderChat ? "text-lime-300" : undefined}>
                             <span> {chat.senderName} : </span>
                             <span> {chat.message} </span>
                         </div>
-                    )
-                )}
+                    );
+                })}
                 <div ref={messagesEndRef} />
             </div>
 

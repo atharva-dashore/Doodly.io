@@ -1,16 +1,38 @@
 import { PublicRoom } from "../../shared/room";
+import { PublicRoomSettings } from "../../shared/settings";
 import { Room } from "../types/room";
 
 export interface SerializeRoomOptions {
-    /** Viewer socket id — used to reveal drawer-only fields. */
+    /** Viewer's player id — used to reveal viewer-specific fields. */
     viewerId?: string;
 }
 
-function maskWord(word: string): string {
-    return word
-        .split("")
-        .map((char) => (char === " " ? " " : "_"))
-        .join(" ");
+/** Letters and digits are guessable; spaces and punctuation are always shown. */
+const GUESSABLE = /[A-Za-z0-9]/;
+
+/** Per-character hint: the character, or "_" while a guessable one is hidden. */
+function buildWordHint(word: string, revealed: ReadonlySet<number>): string[] {
+    return [...word].map((char, index) =>
+        !GUESSABLE.test(char) || revealed.has(index) ? char : "_"
+    );
+}
+
+/**
+ * Masked display string, e.g. "P _ z _ a", or "_ _ _      _ _ _ _ _" for
+ * "Ice Cream". Word gaps use non-breaking spaces so HTML doesn't collapse them.
+ */
+function maskWord(hint: string[]): string {
+    return hint.map((char) => (char === " " ? "  " : char)).join(" ");
+}
+
+function serializeSettings(room: Room, isHost: boolean): PublicRoomSettings {
+    const { customWords, ...rest } = room.settings;
+
+    return {
+        ...rest,
+        customWordCount: customWords.length,
+        ...(isHost ? { customWords: [...customWords] } : {}),
+    };
 }
 
 export function serializeRoom(
@@ -19,41 +41,47 @@ export function serializeRoom(
 ): PublicRoom {
     const viewerId = options.viewerId;
     const isDrawer = viewerId !== undefined && viewerId === room.currentDrawerId;
+    const isHost = viewerId !== undefined && viewerId === room.hostId;
+    // Players who already guessed know the word — show it to them too.
+    const hasGuessed = viewerId !== undefined && room.guessedPlayerIds.has(viewerId);
     const showWord =
         isDrawer ||
+        hasGuessed ||
         room.gameState === "TURN_END" ||
         room.gameState === "GAME_OVER";
 
+    const word = room.currentWord;
+    const hint = word
+        ? showWord
+            ? [...word]
+            : buildWordHint(word, room.revealedIndices)
+        : undefined;
+
     return {
         roomCode: room.roomCode,
-        hostSocketId: room.hostSocketId,
+        hostId: room.hostId,
         players: [...room.players.values()],
-        maxPlayers: room.maxPlayers,
+        maxPlayers: room.settings.maxPlayers,
+        isPrivate: room.isPrivate,
         allowMidGameJoin: room.allowMidGameJoin,
+        settings: serializeSettings(room, isHost),
         isGameStarted: room.isGameStarted,
         gameState: room.gameState,
         currentRound: room.currentRound,
-        maxRounds: room.maxRounds,
+        maxRounds: room.settings.maxRounds,
         currentTurn: room.currentTurn,
         currentDrawerIndex: room.currentDrawerIndex,
         currentDrawerId: room.currentDrawerId,
         drawerOrder: [...room.drawerOrder],
-        currentWord:
-            room.currentWord && showWord
-                ? room.currentWord
-                : room.currentWord
-                  ? maskWord(room.currentWord)
-                  : undefined,
+        currentWord: word && hint ? (showWord ? word : maskWord(hint)) : undefined,
+        wordHint: hint,
         wordOptions: isDrawer ? [...room.wordOptions] : undefined,
         guessedPlayerIds: [...room.guessedPlayerIds],
-        turnDuration: room.turnDuration,
+        turnScores: Object.fromEntries(room.turnScores),
+        turnDuration: room.settings.turnDuration,
         wordSelectionDuration: room.wordSelectionDuration,
         remainingTime: room.remainingTime,
+        phaseDuration: room.phaseDuration,
         phaseEndsAt: room.phaseEndsAt,
     };
-}
-
-/** Broadcast-safe payload — never includes secrets. */
-export function serializeRoomForBroadcast(room: Room): PublicRoom {
-    return serializeRoom(room);
 }

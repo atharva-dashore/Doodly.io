@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "server": "tsx watch server/index.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"server/tests/**/*.test.ts\"",
+    "server": "tsx watch server/index.ts",
+    "start:server": "tsx server/index.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.2.8",

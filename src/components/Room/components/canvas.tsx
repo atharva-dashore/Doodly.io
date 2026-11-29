@@ -2,12 +2,12 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import Image from 'next/image'
 import { socket } from '@/lib/socket'
 import { EVENTS } from '../../../../shared/event'
-import { StrokePointData, StrokeStartData } from '../../../../shared/canvas'
+import { CANVAS_CONFIG, CanvasSnapshot, StrokePointData, StrokeStartData } from '../../../../shared/canvas'
 
 // Fixed internal drawing resolution — every client maps its own on-screen
 // canvas size to this grid, so broadcast coordinates line up for everyone.
-const CANVAS_WIDTH = 800
-const CANVAS_HEIGHT = 500
+const CANVAS_WIDTH = CANVAS_CONFIG.WIDTH
+const CANVAS_HEIGHT = CANVAS_CONFIG.HEIGHT
 
 type CanvasProps = {
   roomCode: string
@@ -89,18 +89,43 @@ const canvas = ({ roomCode, canDraw, color, size, currentTurn }: CanvasProps) =>
       clearCanvas()
     }
 
+    // Everything drawn so far this turn, for late joiners and reconnects.
+    const onSnapshot = ({ strokes }: CanvasSnapshot) => {
+      clearCanvas()
+
+      for (const stroke of strokes) {
+        const style = { color: stroke.color, size: stroke.size }
+        let previous: StrokePointData | null = null
+
+        for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+          const point = { x: stroke.points[i], y: stroke.points[i + 1] }
+          drawSegment(previous, point, style)
+          previous = point
+        }
+
+        // If the drawer is mid-stroke, live points continue from here.
+        remoteStyleRef.current = style
+        lastRemotePointRef.current = previous
+      }
+    }
+
     socket.on(EVENTS.START_STROKE, onStart)
     socket.on(EVENTS.DRAW_STROKE, onDraw)
     socket.on(EVENTS.END_STROKE, onEnd)
     socket.on(EVENTS.CLEAR_CANVAS, onClear)
+    socket.on(EVENTS.CANVAS_SNAPSHOT, onSnapshot)
+
+    // Ask only once we're listening, so the snapshot can't arrive too early.
+    socket.emit(EVENTS.GET_CANVAS, { roomCode })
 
     return () => {
       socket.off(EVENTS.START_STROKE, onStart)
       socket.off(EVENTS.DRAW_STROKE, onDraw)
       socket.off(EVENTS.END_STROKE, onEnd)
       socket.off(EVENTS.CLEAR_CANVAS, onClear)
+      socket.off(EVENTS.CANVAS_SNAPSHOT, onSnapshot)
     }
-  }, [])
+  }, [roomCode])
 
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!canDraw) return

@@ -5,6 +5,7 @@ import { UsersRound, UserRound, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { raleway } from "@/lib/fonts";
 import { motion } from "framer-motion";
+import { USERNAME_RULES } from "../../../../shared/validation";
 
 
 export default function QuickJoinCard({ username, setUsername, onQuickJoin }: any) {
@@ -41,6 +42,7 @@ export default function QuickJoinCard({ username, setUsername, onQuickJoin }: an
                     <input
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
+                        maxLength={USERNAME_RULES.MAX_LENGTH}
                         placeholder="Enter your username..."
                         className="ml-3 h-full w-full bg-transparent text-[16px] text-white placeholder:text-white/45 outline-none"
                     />
@@ -49,7 +51,7 @@ export default function QuickJoinCard({ username, setUsername, onQuickJoin }: an
 
             </div>
 
-            <button onClick={() => onQuickJoin(username)} className="group relative mt-7 flex h-[64px] sm:h-[72px] w-full items-center justify-center overflow-hidden border-1 border-white transition hover:bg-white/[0.03] hover:-translate-y-0.5 active:translate-y-0.5">
+            <button onClick={onQuickJoin} className="group relative mt-7 flex h-[64px] sm:h-[72px] w-full items-center justify-center overflow-hidden border-1 border-white transition hover:bg-white/[0.03] hover:-translate-y-0.5 active:translate-y-0.5">
 
                 <Image src="/play_bg2.png" alt="" fill className="pointer-events-none object-cover opacity-50" />
 

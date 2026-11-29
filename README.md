@@ -1,41 +1,72 @@
-<<<<<<< HEAD
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Skribbl.io
 
-## Getting Started
+A skribbl.io-style real-time multiplayer drawing and guessing game: one player draws a word, everyone else races to guess it in chat, and faster guesses score more.
 
-First, run the development server:
+Built with **Next.js 16 / React 19** (frontend) and a separate **Express + Socket.IO** game server. All game state is server-authoritative and held in memory.
+
+## Features
+
+- **Rooms**: private rooms (join by code or shared link) and public rooms via Quick Join, which fills the fullest open room or creates one.
+- **Gameplay**: word choice, live drawing for the whole room, guessing in chat, letter hints over time, time-based scoring, a scoreboard after each turn and a final scoreboard, then back to the lobby.
+- **Room settings** (host): rounds, turn length, number of word choices, max players, hint count, and custom words (mixed in or used on their own).
+- **Reconnect**: a refresh or dropped connection keeps your seat for 30 seconds, and the canvas and chat are restored.
+- **Fair chat**: the word can't leak through chat. The drawer and players who already guessed only see each other, near-miss guesses are hidden from other guessers, and close guesses get a private nudge.
+- **Safety**: every socket event is validated and rate-limited, usernames and chat go through a profanity filter, and connections are allowed only from the configured frontend URL.
+- **Host tools**: kick players, and return to the lobby early.
+
+## Getting started
+
+Requires Node.js 20+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env        # adjust if needed; defaults work locally
+
+npm run server              # game server  → http://localhost:5000  (auto-restarts on change)
+npm run dev                 # frontend     → http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 in two browser tabs to play against yourself. Each tab is a separate player.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | What it does |
+|---|---|
+| `npm run dev` | Next.js dev server |
+| `npm run server` | Game server with auto-restart (`tsx watch`). Restarting drops all rooms. |
+| `npm run start:server` | Game server for production (no watch) |
+| `npm run build` / `npm start` | Production build / serve of the frontend |
+| `npm test` | Server test suite (Node's built-in test runner) |
+| `npm run typecheck` | TypeScript check across the whole project |
+| `npm run lint` | ESLint |
 
-## Learn More
+## Configuration
 
-To learn more about Next.js, take a look at the following resources:
+All variables are documented in [`.env.example`](.env.example).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Used by | Default |
+|---|---|---|
+| `NEXT_PUBLIC_SOCKET_URL` | frontend | `http://localhost:5000` |
+| `PORT` | server | `5000` |
+| `CLIENT_ORIGIN` | server | `http://localhost:3000`. **Set this in production**, comma-separated for several origins |
+| `RECONNECT_GRACE_SECONDS` | server | `30` |
+| `LOG_LEVEL` | server | `info` in production, `debug` otherwise |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+```
+src/      Next.js app: pages, components, client socket + session storage
+server/   Socket.IO game server (separate process)
+  socket/     event handlers, all wrapped by guard.ts (rate limit → validate → run)
+  managers/   room, game state machine, chat, canvas, sessions, timers
+  validation/ payload parsers for every incoming event
+  tests/      unit + end-to-end tests
+shared/   types and constants used by both sides (events, errors, settings, ...)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- The client sends events and renders whatever `room-state` the server pushes. It never decides game state itself.
+- Each player has a stable player ID and a secret session token (kept in `sessionStorage`, so each tab is its own player). Socket IDs are never used as identities, because they change on every reconnect.
+- One timer per room drives the game: word choice, then drawing (with hints), then the scoreboard, then the next turn, and finally Game Over and back to the lobby.
+- **State is in memory and on a single process.** Restarting the server ends every active room, and running more than one instance isn't supported.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-=======
-# Skribbl.io
-A skribbl.io clone app where drawings are visible to other in real time and other player guess it
->>>>>>> ecc38ef4d04782b889fe19f0aa3bebc1bbb2f963
+See [`CLAUDE.md`](CLAUDE.md) for the full architecture and conventions.

@@ -1,7 +1,16 @@
 import { WORDS } from "../../shared/words";
 
+export interface WordPickOptions {
+    /** Words to leave out (already drawn this game). Case-insensitive. */
+    exclude?: readonly string[];
+    /** Host-supplied words mixed into the pool. */
+    customWords?: readonly string[];
+    /** Draw only from `customWords`. */
+    customOnly?: boolean;
+}
+
 export interface WordProvider {
-    getRandomWords(count: number, exclude?: readonly string[]): string[];
+    getRandomWords(count: number, options?: WordPickOptions): string[];
 }
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -15,20 +24,35 @@ function shuffle<T>(items: readonly T[]): T[] {
     return result;
 }
 
+/** Case-insensitive de-duplication that keeps the first spelling seen. */
+function uniqueWords(words: readonly string[]): string[] {
+    const seen = new Set<string>();
+
+    return words.filter((word) => {
+        const key = word.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
 export class StaticWordProvider implements WordProvider {
     constructor(private readonly words: readonly string[]) {}
 
-    getRandomWords(count: number, exclude: readonly string[] = []): string[] {
-        const excluded = new Set(exclude.map((word) => word.toLowerCase()));
-        const available = this.words.filter(
-            (word) => !excluded.has(word.toLowerCase())
+    getRandomWords(count: number, options: WordPickOptions = {}): string[] {
+        const { exclude = [], customWords = [], customOnly = false } = options;
+
+        const pool = uniqueWords(
+            customOnly ? customWords : [...customWords, ...this.words]
         );
+        const excluded = new Set(exclude.map((word) => word.toLowerCase()));
+        const fresh = pool.filter((word) => !excluded.has(word.toLowerCase()));
 
-        if (available.length === 0) {
-            return [];
-        }
+        // A long game can use up a small (custom) pool. Repeating a word
+        // beats offering the drawer nothing, so fall back to the full pool.
+        const candidates = fresh.length >= count ? fresh : pool;
 
-        return shuffle(available).slice(0, Math.min(count, available.length));
+        return shuffle(candidates).slice(0, Math.min(count, candidates.length));
     }
 }
 

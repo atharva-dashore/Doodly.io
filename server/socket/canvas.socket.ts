@@ -1,43 +1,40 @@
-import { Server, Socket } from "socket.io";
+import { Socket } from "socket.io";
 import { EVENTS } from "../../shared/event";
-import { CanvasManager } from "../managers/CanvasManager";
-import { RoomManager } from "../managers/RoomManager";
+import { RoomServices } from "../utils/roomMembership";
+import { GuardedOn } from "./guard";
 import {
-    ClearCanvasPayload,
-    DrawStrokePayload,
-    EndStrokePayload,
-    StartStrokePayload,
-} from "../types/canvas";
+    parseDrawStrokePayload,
+    parseRoomCodePayload,
+    parseStartStrokePayload,
+} from "../validation/payloads";
 
 interface CanvasSocketDeps {
-    io: Server;
     socket: Socket;
-    roomManager: RoomManager;
-    canvasManager: CanvasManager;
+    on: GuardedOn;
+    services: RoomServices;
 }
 
 /**
- * Canvas events are ignored (not error-emitted) on invalid senders — they fire at high
- * frequency and a non-drawer sending them is an expected no-op, not a client error.
+ * Canvas events are dropped silently (no error emitted) on invalid senders or
+ * payloads — they fire at high frequency and a rejection is an expected no-op.
+ * Only the parsed, validated fields are relayed, never the raw client payload.
  */
 export function registerCanvasHandlers({
-    io,
     socket,
-    roomManager,
-    canvasManager,
+    on,
+    services,
 }: CanvasSocketDeps): void {
-    socket.on(
+    const { io, roomManager, canvasManager } = services;
+
+    const stroke = { rateLimit: "STROKE", silent: true, requirePlayer: true } as const;
+
+    on(
         EVENTS.START_STROKE,
-        ({ roomCode, ...data }: StartStrokePayload) => {
+        { parse: parseStartStrokePayload, ...stroke },
+        ({ roomCode, ...data }, playerId) => {
             const room = roomManager.getRoom(roomCode);
 
-            if (!room) {
-                return;
-            }
-
-            const result = canvasManager.startStroke(room, socket.id, data);
-
-            if (!result.success) {
+            if (!room || !canvasManager.startStroke(room, playerId, data).success) {
                 return;
             }
 
@@ -45,18 +42,13 @@ export function registerCanvasHandlers({
         }
     );
 
-    socket.on(
+    on(
         EVENTS.DRAW_STROKE,
-        ({ roomCode, ...data }: DrawStrokePayload) => {
+        { parse: parseDrawStrokePayload, ...stroke },
+        ({ roomCode, ...data }, playerId) => {
             const room = roomManager.getRoom(roomCode);
 
-            if (!room) {
-                return;
-            }
-
-            const result = canvasManager.drawStroke(room, socket.id, data);
-
-            if (!result.success) {
+            if (!room || !canvasManager.drawStroke(room, playerId, data).success) {
                 return;
             }
 
@@ -64,37 +56,52 @@ export function registerCanvasHandlers({
         }
     );
 
-    socket.on(EVENTS.END_STROKE, ({ roomCode }: EndStrokePayload) => {
-        const room = roomManager.getRoom(roomCode);
+    on(
+        EVENTS.END_STROKE,
+        { parse: parseRoomCodePayload, ...stroke },
+        ({ roomCode }, playerId) => {
+            const room = roomManager.getRoom(roomCode);
 
-        if (!room) {
-            return;
+            if (!room || !canvasManager.endStroke(room, playerId).success) {
+                return;
+            }
+
+            socket.to(roomCode).emit(EVENTS.END_STROKE);
         }
+    );
 
-        const result = canvasManager.endStroke(room, socket.id);
+    on(
+        EVENTS.CLEAR_CANVAS,
+        { parse: parseRoomCodePayload, rateLimit: "CANVAS_CLEAR", silent: true, requirePlayer: true },
+        ({ roomCode }, playerId) => {
+            const room = roomManager.getRoom(roomCode);
 
-        if (!result.success) {
-            return;
+            if (!room || !canvasManager.clearByDrawer(room, playerId).success) {
+                return;
+            }
+
+            // Unlike strokes, the drawer never draws a "clear" locally beforehand,
+            // so the sender needs the echo too — broadcast to the whole room.
+            io.to(roomCode).emit(EVENTS.CLEAR_CANVAS);
         }
+    );
 
-        socket.to(roomCode).emit(EVENTS.END_STROKE);
-    });
+    /**
+     * Sent by the client's canvas once it has mounted and is listening, so
+     * the snapshot can't arrive before there's anything to draw it on.
+     * Serves late joiners and reconnecting players alike.
+     */
+    on(
+        EVENTS.GET_CANVAS,
+        { parse: parseRoomCodePayload, rateLimit: "SYNC", silent: true, requirePlayer: true },
+        ({ roomCode }, playerId) => {
+            const room = roomManager.getRoom(roomCode);
 
-    socket.on(EVENTS.CLEAR_CANVAS, ({ roomCode }: ClearCanvasPayload) => {
-        const room = roomManager.getRoom(roomCode);
+            if (!room || !room.players.has(playerId)) {
+                return;
+            }
 
-        if (!room) {
-            return;
+            socket.emit(EVENTS.CANVAS_SNAPSHOT, canvasManager.getSnapshot(roomCode));
         }
-
-        const result = canvasManager.clearByDrawer(room, socket.id);
-
-        if (!result.success) {
-            return;
-        }
-
-        // Unlike strokes, the drawer never draws a "clear" locally beforehand,
-        // so the sender needs the echo too — broadcast to the whole room.
-        io.to(roomCode).emit(EVENTS.CLEAR_CANVAS);
-    });
+    );
 }

@@ -2,229 +2,176 @@
 
 # Project Overview
 
-Real-time multiplayer drawing-and-guessing game (skribbl.io clone). A drawer is chosen each turn, is given word choices, draws the selected word, and other players guess it in chat for points. Game state (rooms, turns, timers, canvas strokes) is fully server-authoritative and pushed to clients over Socket.IO. Chat doubles as the guess-submission channel, drawing is a live multiplayer canvas, and scoring is time-based.
+Real-time multiplayer drawing-and-guessing game (skribbl.io-style). Each turn one player picks a word and draws it; everyone else guesses in chat, and faster guesses score more. Game state (rooms, turns, timers, canvas strokes, chat routing) is fully server-authoritative and pushed to clients over Socket.IO.
+
+**Status (2026-11):** the backend went through a seven-batch hardening pass (validation and security, room lifecycle, state machine, reconnect, chat and guessing, gameplay features, cleanup). The **frontend is scheduled for a full redesign**. Its current components are the old UI with only the minimal edits needed to keep it working against the new backend, so several new server features have no UI yet (see Known Gaps).
 
 # Tech Stack
 
-- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, lucide-react icons.
-- **Realtime server**: Node.js + Express 5 + Socket.IO 4, run standalone via `tsx watch server/index.ts` (not a Next.js API route).
-- **Database**: PostgreSQL via Prisma 7 (`@prisma/client` + `@prisma/adapter-pg`). Currently only backs a minimal `User` model used by one demo API route — not yet wired into the game/auth flow.
-- **Fonts**: next/font/google (Bungee, Raleway, Jersey_25, Oswald) — see `src/lib/fonts.ts`.
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, lucide-react.
+- **Game server**: Node.js + Express 5 + Socket.IO 4, run as its own process with `tsx` (not a Next.js API route).
+- **Tests**: Node's built-in runner (`node:test`) through `tsx --test`. No test framework dependency.
+- **No database.** All state is in memory in the server process. (A Prisma demo was removed in commit `dacd690`.)
 
 # Folder Structure
 
 ```
-server/            Socket.IO game server (separate Node process, port 5000)
-  index.ts           Express + Socket.IO bootstrap
-  context.ts         Singleton instances of RoomManager / CanvasManager / GameManager / TimerManager / ChatManager
-  socket/            Socket event handler registration (per domain)
-    index.ts           Registers room, game, chat, and canvas handlers per connection
-    room.socket.ts      create/join/quick-join/toggle-ready/leave/get-room + disconnect
-    game.socket.ts      start-game, select-word
-    chat.socket.ts      send-message (also drives guess evaluation + scoring)
-    canvas.socket.ts    start-stroke/draw-stroke/end-stroke/clear-canvas
-  managers/          Server-authoritative game/room/timer/canvas/chat logic
-    RoomManager.ts      Room lifecycle (Map-keyed, in-memory)
-    GameManager.ts      Turn/round state machine + scoring math
-    TimerManager.ts     Generic per-room setTimeout scheduler (state-agnostic)
-    CanvasManager.ts    Per-room in-memory stroke buffer + drawer-only validation
-    chatManager.ts      Message validation + guess-correctness + score delegation
-  services/          WordService (word bank provider)
-  types/             Server-only types (Player, Room, payload shapes, ...)
-  utils/             Room/game helper functions (serialization, broadcasting, defaults)
+server/                 Socket.IO game server (separate process, default port 5000)
+  index.ts                Express + Socket.IO bootstrap, CORS/origin check, graceful shutdown
+  context.ts              Singleton managers (constructor-injected dependencies)
+  config/
+    env.ts                PORT, CLIENT_ORIGINS, RECONNECT_GRACE_MS, SOCKET_MAX_PAYLOAD_BYTES
+    rateLimits.ts         Per-socket token-bucket rules (RATE_LIMITS)
+  socket/
+    index.ts              Per-connection setup: one RateLimiter, one guarded `on`, register handlers
+    guard.ts              createGuardedOn: rate limit → parse payload → resolve playerId → run (try/catch)
+    room.socket.ts        create/join/quick-join, resume-session, get-room, ready, settings, kick, leave, disconnect
+    game.socket.ts        start-game, select-word, return-to-lobby
+    chat.socket.ts        send-message (guess evaluation, routed delivery)
+    canvas.socket.ts      start/draw/end-stroke, clear-canvas, get-canvas (snapshot)
+  managers/
+    RoomManager.ts        Room lifecycle, quick-join matching, ready, settings, kick checks
+    GameManager.ts        Turn/round state machine, scoring, hints, player-left/disconnect repair
+    SessionManager.ts     Player ids, secret session tokens, seat↔socket binding, grace-period timers
+    chatManager.ts        Message → deliveries (who sees what), close guesses, per-room history
+    CanvasManager.ts      Per-turn stroke buffer (capped), drawer-only validation, snapshots
+    TimerManager.ts       One setTimeout per room (state-agnostic)
+  services/
+    WordService.ts        WordProvider: random words with exclude/custom-word options
+    ProfanityFilter.ts    Username check + chat masking (leetspeak-aware, Scunthorpe-safe)
+  validation/payloads.ts  A parser for every incoming event payload
+  utils/
+    broadcastRoom.ts      emitRoomState (per-viewer), schedulePhaseTimer (the room timer loop)
+    broadcastChat.ts      deliverChat (whole room or listed recipients) + announce
+    roomMembership.ts     bindSocketToSeat, removePlayer (single exit path), handleSocketDisconnect
+    serializeRoom.ts      Room → PublicRoom per viewer (word masking, host-only fields)
+    guessMatching.ts      normalizeGuess / isCorrectGuess / isCloseGuess
+    gameDefaults.ts       createInitialGameFields / resetTurnFields
+    rateLimiter.ts, logger.ts, createPlayer.ts, generateRoomCode.ts
+  types/                  Server-only types (Room, Player, payload types)
+  tests/                  Unit tests per module + socket.test.ts (end-to-end, in-process server)
 
-shared/             Code imported by BOTH client and server (framework-agnostic)
-  event.ts            Socket.IO event name constants (EVENTS)
-  game.ts             GAME_CONFIG (durations, scoring points, max players/rounds)
-  gameState.ts        GAME_STATE enum + phase-classification helpers
-  room.ts             PublicRoom / PublicPlayer (client-facing, serialized) types
-  chat.ts             ChatMessage type + CHAT_MESSAGE_TYPE (CHAT/SYSTEM) + CHAT_CONFIG
-  canvas.ts           StrokeStartData / StrokePointData (drawing wire types)
-  error.ts            ROOM_ERRORS / GAME_ERRORS / CHAT_ERRORS string constants
-  result.ts           Generic Result<T> success/error wrapper
-  words.ts            Categorized 500+ word bank, flattened + de-duplicated into WORDS
+shared/                 Imported by BOTH client and server (keep framework-agnostic)
+  event.ts                EVENTS — every socket event name
+  error.ts                REQUEST/ROOM/USERNAME/GAME/SETTINGS/CHAT error codes
+  game.ts                 GAME_CONFIG — fixed durations, scoring points, grace period
+  settings.ts             RoomSettings, SETTINGS_LIMITS, DEFAULT_ROOM_SETTINGS
+  gameState.ts            GAME_STATE + isGameInProgress
+  room.ts                 PublicRoom / PublicPlayer (what clients receive)
+  chat.ts                 ChatMessage, CHAT_MESSAGE_TYPE, CHAT_AUDIENCE, CHAT_CONFIG
+  canvas.ts               CANVAS_CONFIG, stroke + snapshot types
+  validation.ts           validateUsername, normalizeDisplayText, normalizeRoomCode
+  result.ts, words.ts     Result<T>; 570+ word bank (WORDS)
 
-src/app/            Next.js App Router pages
-  page.tsx             Home page (create/join/quick-join room)
-  room/[roomCode]/page.tsx   Room page — owns the socket connection & room state
-  api/users/route.ts   Demo-only Prisma API route (GET/POST users), unrelated to game flow
-  layout.tsx, globals.css
-
-src/components/     React components
-  Home/                Landing page UI (Sidebar, ActionCard, QuickJoinCard, TipCard)
-  Room/                In-room UI: room.tsx orchestrates the room screen
-    components/          Canvas (real drawing surface), Timer, RoundProgress(progressBar)
-    UI/                   PlayersPanel, DrawArea (toolbar), ChatArea (functional chat/guess UI),
-                          WordSelection (drawer modal), WordSelectionWaiting (guesser view),
-                          LobbyBanner, TurnEnd, GameOver, gameStateBanner(stub, unused)
-  blueprintBackground/  Shared decorative page background/frame
-
-src/lib/            socket.ts (client Socket.IO instance), prisma.ts (Prisma client), fonts.ts
-
-prisma/             schema.prisma + migrations (Postgres)
-src/generated/prisma/  Generated Prisma client (do not hand-edit)
-doc/                Human developer's ad-hoc notes (Works.md) — dev journal, not fully authoritative
-public/             Static images (decorative UI assets)
+src/
+  app/page.tsx            Home: owns socket listeners for create/join; saves the session; reads ?room=
+  app/room/[roomCode]/page.tsx  Room: resumes the seat on every connect; owns room/messages/playerId state
+  components/Home/, components/Room/   Current (pre-redesign) UI
+  lib/socket.ts           Client socket (NEXT_PUBLIC_SOCKET_URL, autoConnect off)
+  lib/session.ts          save/load/clear the seat in sessionStorage (guarded)
+  lib/fonts.ts            next/font families
 ```
 
 # Architecture
 
-Two independent processes, no shared runtime:
+Two processes, no shared runtime: the Next.js app (`npm run dev`, port 3000) and the game server (`npm run server`, port 5000). They talk only over Socket.IO. Express serves just a health route (`GET /` → `{status, rooms}`).
 
-1. **Next.js app** (`npm run dev`, port 3000) — serves all pages/components. Talks to the game server only via a client-side Socket.IO connection (`src/lib/socket.ts`, hardcoded to `http://localhost:5000`).
-2. **Game server** (`npm run server`, port 5000) — Express + Socket.IO. Express itself only serves a health-check root route (`"Server running 🚀"`); all real functionality is socket-based. CORS is locked to `http://localhost:3000`.
+**Request path:** client emits → `guard.ts` (rate limit, then a parser from `validation/payloads.ts`, then the socket's `playerId` if `requirePlayer`) → handler → manager returns `Result<T>` → on success, broadcast; on failure `socket.emit("error", result)`. Canvas events are `silent`: rejections are dropped, not answered, because they're high-frequency. Parsers always build fresh objects, so unknown client fields never reach managers or get relayed.
 
-Data flow is unidirectional and server-authoritative:
-- Client emits an event (e.g. `create-room`, `toggle-ready`, `select-word`, `send-message`, `start-stroke`) from `src/app/**/page.tsx` or from `Canvas`/`ChatArea` (which import the shared `socket` singleton directly for high-frequency drawing events — the two `page.tsx` files remain the primary owners of connection lifecycle and low-frequency state).
-- A handler in `server/socket/*.socket.ts` validates via a manager (`RoomManager`/`GameManager`/`ChatManager`/`CanvasManager`) which returns a `Result<T>`.
-- On success, `server/utils/broadcastRoom.ts` serializes the internal `Room` (server type, `Map`/`Set`-based) into a `PublicRoom` (shared type, array-based, word-masked) per-recipient via `serializeRoom()`, and emits `room-state` to every socket in that Socket.IO room. Chat messages and canvas strokes are broadcast on their own events (`new-message`, `start-stroke`/`draw-stroke`/`end-stroke`/`clear-canvas`) rather than folded into `room-state`.
-- On failure, the emitting socket alone receives an `error` event with the `Result` — **except** canvas events, which are silently dropped for invalid senders (non-drawer or wrong phase) since they fire at high frequency and a rejection there is an expected no-op, not a client mistake.
-- The client never computes game state locally beyond a client-side visual countdown tick (`room.tsx` derives `timeLeft` from the server-provided `phaseEndsAt` timestamp) and the drawer's own optimistic canvas rendering (draws locally immediately, then emits to the server for relay to others).
+**Identity and sessions:**
+- A player is a stable `playerId` (UUID). It is never `socket.id`, which changes on every reconnect.
+- Taking a seat (create/join/quick-join) issues a secret session `token`, sent only to that socket via the `session` event. The client stores it in `sessionStorage`, which is per-tab, so two tabs are two players.
+- Every connect on the room page emits `resume-session {roomCode, token}`. A valid token rebinds the new socket to the seat, then replies with `session`, `chat-history` and `room-state`. An invalid one gets `session-invalid`.
+- `socket.data.playerId` marks which seat a socket speaks for. `SessionManager` maps the seat back to its current socket.
+- Opening the same seat in a second socket detaches the old one, which gets `session-replaced`.
 
-**Turn/phase timers**: `TimerManager` holds one `setTimeout` per room code and is completely state-agnostic (just `schedule`/`clear`/`clearAll`). `schedulePhaseTimer()` (in `broadcastRoom.ts`) reschedules itself recursively after each phase transition, driven by `GameManager.handlePhaseTimeout()`, which dispatches on `room.gameState`.
+**Leaving vs disconnecting:**
+- Disconnect: the player is marked `isConnected: false` ("away") and a removal is scheduled after `RECONNECT_GRACE_MS`. Resuming cancels it.
+- Explicit `leave-room`, a kick, or the grace period expiring all go through `removePlayer()` in `roomMembership.ts`. That is the **single exit path**: it detaches the socket, deletes the session, calls `RoomManager.leaveRoom`, repairs game state via `GameManager.handlePlayerLeft`, announces in chat, and frees the timer, canvas and chat history when the room empties.
+- The phase timer is only rescheduled when the departure actually changed the phase. Otherwise the running timer is left alone, which is what fixed the old "room freezes when someone disconnects" bug.
 
-**Gameplay flow** (what a client actually observes):
+**State machine (`GameManager`):**
 
 ```
-LOBBY → WORD_SELECTION → DRAWING → TURN_END (5s scoreboard) → WORD_SELECTION (next drawer)
-                                                              → GAME_OVER (if that was the last turn)
+LOBBY → WORD_SELECTION → DRAWING → TURN_END → WORD_SELECTION (next drawer) …
+                                  ↘ GAME_OVER (after the last turn) → LOBBY (after 10s, or host's return-to-lobby)
 ```
 
-- `ROUND_END` still exists as a real `GAME_STATE` and real `GameManager` methods (`nextRound`/`startNextRoundTurn`), but it is now an **instantaneous internal transition**: `nextRound()` sets `gameState = ROUND_END` and, in the same synchronous call, chains straight into `startTurn()` before ever returning to the broadcast layer. No timer is scheduled for it and no client ever observes it — there is no round-end banner/UI.
-- `endTurn()` checks whether the finishing turn was the last turn of the last round (`isLastTurn()`, mirroring the same conditions `advanceTurn`/`nextRound` use) and, if so, calls `endGame()` directly instead of entering `TURN_END` — so the final turn goes `DRAWING → GAME_OVER` with no scoreboard pause. This fix lives entirely in `GameManager`; both the natural drawing-timeout path and the "everyone guessed early" path (in `chat.socket.ts`) funnel through this same method, so both get it for free.
-- During `WORD_SELECTION`, the drawer sees a 3-option picker (`WordSelection`); everyone else sees `WordSelectionWaiting` (drawer avatar/name, "is choosing a word…", animated dots, and its own countdown reusing the `Timer` component). These two are mutually exclusive, derived purely from `room.gameState`/`currentDrawerId`/`socketId` on every render — no stale state involved.
-- Every chat message is evaluated as a guess unless the sender is the drawer, has already guessed correctly this turn, or the game isn't in `DRAWING`. A correct guess never echoes the actual word back to chat — it's replaced with a `SYSTEM`-typed `ChatMessage` ("X guessed the word!"), the guesser is added to `guessedPlayerIds`, and `GameManager.awardCorrectGuess()` scores both the guesser (time-based, more points for faster guesses) and the drawer (fixed points per guesser). If every non-drawer has now guessed, the turn ends immediately via `GameManager.endTurn()` — no early-end logic is duplicated in the socket handler.
+- Rounds advance directly; there is no separate round-end state. The last turn skips `TURN_END`.
+- `handlePlayerLeft`:
+  - The drawer leaving mid-drawing ends the turn.
+  - The drawer leaving while choosing skips straight to the next drawer.
+  - Fewer than `MIN_PLAYERS` left ends the game.
+  - The last un-guessed player leaving ends the turn.
+- The drawer order is pruned with index adjustment (`removeFromDrawerOrder`).
+- `haveAllGuessed` ignores disconnected players.
+- Mid-game joiners (if `allowMidGameJoin`) are appended to the drawer order.
+- `returnToLobby` resets game fields but keeps settings and last scores.
 
-# Frontend
+**Timer loop:**
+- There is one timer per room (`TimerManager`).
+- `schedulePhaseTimer` aims it at `gameManager.getNextTimerAt(room)`: the next hint while drawing, otherwise the phase end. On firing it calls `handleTimer` (reveal a hint, or `handlePhaseTimeout`), broadcasts, and reschedules.
+- If a transition fails while a game is in progress, the loop ends the game rather than leaving the room without a timer.
 
-- App Router, all interactive pages are `"use client"`.
-- `src/app/page.tsx` and `src/app/room/[roomCode]/page.tsx` own the Socket.IO connection lifecycle, `room`/`messages`/`socketId` state, and pass plain props + callbacks down. `Canvas` (`src/components/Room/components/canvas.tsx`) is the one exception: it imports the shared `socket` singleton directly for its own high-frequency pointer events and remote-stroke listeners, since routing per-pixel events through `page.tsx` state would force a full-tree re-render per mouse-move.
-- `page.tsx` also re-syncs room state via a `visibilitychange` listener (calls the existing `getRoom()`/`GET_ROOM` flow whenever the tab becomes visible again) so a backgrounded/throttled tab never shows stale phase state after refocusing.
-- No client-side state management library — state lives in `useState`/`useEffect` at the page level, keyed off the server-pushed `room-state` event (plus the separate `new-message`/canvas events).
-- `src/components/Room/room.tsx` is the main room screen: derives `isDrawer`/`isHost`/`canDraw`/phase booleans from `PublicRoom` + local `socketId`, ticks a local countdown display, and conditionally renders phase-specific overlays (`WordSelection`/`WordSelectionWaiting`, `TurnEnd`, `GameOver`, `LobbyBanner`) over the canvas. There is no `RoundEnd` overlay — it was deleted once `ROUND_END` became non-broadcast (see Architecture above).
-- Styling is Tailwind utility classes inline (no CSS modules); a recurring "blueprint" theme (`BlueprintBackground` + `BlueprintFrame`) wraps both the Home and Room pages.
-- Flex layouts that host unbounded/growing content (notably `ChatArea`'s message list) use `min-h-0` at every level of the flex-column chain between the constrained ancestor and the scrollable child — the standard fix for the "flex item won't shrink below its content" gotcha; without it, `overflow-y-auto` silently does nothing and the container grows instead of scrolling.
+**Per-viewer state (`serializeRoom`):**
+- `currentWord` is shown in full to the drawer, to players who have already guessed, and during `TURN_END`/`GAME_OVER`. Everyone else gets it masked ("P _ z _ a", with non-breaking spaces between words) with revealed hint letters filled in.
+- `wordHint` is the same word as a per-character array.
+- `wordOptions` goes only to the drawer, and `settings.customWords` only to the host (others see `customWordCount`).
+- Tokens are never included.
 
-# Backend
+**Chat routing (`ChatManager.sendMessage` returns `deliveries`):**
+- **Drawer or already-guessed player, mid-turn:** delivered only to the drawer and the players who have guessed (`audience: GUESSED`).
+- **Correct guess:** consumed and replaced by the system message "X guessed the word!", which goes to everyone.
+- **Close guess** (one edit away, two for words of 8+ letters, never for words under 4 letters): shown only to the guesser and insiders, plus a private `CLOSE_GUESS` nudge to the guesser.
+- **Anything else:** goes to everyone, with profanity masked.
+- `deliverChat` sends to the room or to the recipients' sockets, and records the message with its recipient set. `getHistory(room, viewer)` returns only what that viewer received.
 
-- `server/socket/index.ts` is the single connection entry point: on each new socket it registers room, game, chat, and canvas handlers.
-- Handlers are thin: they parse the socket payload, call into a manager, and either emit `error` (or, for canvas, silently return) or delegate to `broadcastRoom.ts` helpers. No business logic lives in the socket layer itself.
-- `RoomManager` (in-memory `Map<roomCode, Room>` + `Map<socketId, roomCode>`) owns room lifecycle: create, join, quick-join, toggle-ready, start-game validation, leave (with host reassignment and empty-room deletion).
-- `GameManager` owns turn/round state machine transitions (`startGame`, `startTurn`, `selectWord`, timeouts, `endTurn`, `advanceTurn`, `nextRound`, `endGame`), drawer-flag syncing, and — since today — scoring (`awardCorrectGuess`/`calculateGuessPoints`) and the last-turn short-circuit (`isLastTurn`). It's constructed with a `WordProvider` **and** a `CanvasManager` (dependency-injected via `server/context.ts`), the latter so `startTurn()` can clear that room's canvas buffer on every new turn.
-- `ChatManager` is constructed with a `GameManager` reference. It validates/trims messages, decides whether a message is a correct guess (drawer/already-guessed/non-drawing-phase all disqualify), builds the outgoing `ChatMessage` (plain `CHAT` or `SYSTEM`), and — on a correct guess — delegates the actual score mutation to `GameManager.awardCorrectGuess()` rather than duplicating scoring math itself.
-- `CanvasManager` keeps a `Map<roomCode, CanvasOp[]>` of stroke ops recorded so far in the current turn (start/draw/end), validates every op against `gameState === DRAWING && senderId === currentDrawerId`, and exposes `resetForNewTurn()` (called by `GameManager.startTurn`, no drawer check — system-initiated) plus `clearByDrawer()` (player-initiated, validated). This stored buffer isn't currently read by anything else — it exists for a future reconnect-snapshot feature, which is explicitly not implemented yet.
-- `WordService.ts` (`StaticWordProvider`) shuffles/dedupes from the `WORDS` array in `shared/words.ts` (500+ words across 10 categories — animals, food, objects, nature, tech, sports, fantasy, professions, vehicles, everyday — flattened and de-duplicated via `[...new Set(...)]`). No exclusion list is passed between turns, so the whole bank is eligible every time a word trio is drawn.
-- **All room/game/canvas/chat state is in-memory and process-local** — restarting the server process, or running more than one instance, loses all active rooms. `tsx watch` restarting on file changes during development will disconnect every connected client (they get routed back to `/` since `GET_ROOM` finds no matching room).
+**Hints:** `settings.hintCount` letters (capped at half the word's letters) are spread evenly across the drawing time, e.g. 2 hints in 80 seconds come at about 27s and 53s.
 
-# Database
+**Scoring:** a guesser gets 50–100 points depending on time left, and the drawer gets 25 per correct guesser. `turnScores` records each turn's gains; it resets every turn and is shown on the turn-end scoreboard.
 
-- Prisma 7 + Postgres via `@prisma/adapter-pg`. Client generated into `src/generated/prisma/` (custom output path set in `prisma/schema.prisma`; do not hand-edit generated files).
-- Schema currently defines a single model:
-  ```prisma
-  model User {
-    id        String   @id @default(cuid())
-    username  String   @unique
-    createdAt DateTime @default(now())
-  }
-  ```
-- One migration exists: `prisma/migrations/20260711081045_init`.
-- Not currently used by the game flow — players are ephemeral (`socket.id`-keyed), not backed by `User` rows. The only consumer is the demo route below.
+**Canvas:**
+- The drawer draws locally, then emits. Strokes are relayed with `socket.to(room)` (everyone except the sender); a clear uses `io.to(room)`.
+- `CanvasManager` buffers up to 15,000 ops per turn, so memory per room is capped.
+- `get-canvas` returns a compact snapshot (whole strokes, coordinates rounded to 0.1). The client canvas requests it after mounting its listeners, so late joiners and reconnecting players see the drawing.
 
-# Authentication
+# Backend Conventions
 
-None. Players identify themselves with a self-chosen `username` string passed at room-create/join time; their identity for the duration of the session is their Socket.IO `socket.id`. No login, sessions, cookies, or JWTs anywhere in the codebase.
-
-# API Structure
-
-Two separate API surfaces:
-1. **Socket.IO events** (primary interface — see `shared/event.ts` for the full `EVENTS` constant map, and `server/socket/*.socket.ts` for handlers). No REST/HTTP API backs the game itself.
-2. **Next.js route handler** `src/app/api/users/route.ts` — `GET` lists all `User` rows, `POST` creates a hardcoded demo user (`username: "Atharva"`). Appears to be a Prisma wiring smoke test, not part of the product flow.
-
-# State Management
-
-No global client state library (no Redux/Zustand/Context). Each page component holds its own `useState` and syncs it from Socket.IO events in `useEffect`. Server state is the single source of truth; the client is a thin renderer of the latest `PublicRoom` (plus its own chat message list and canvas bitmap) it received.
-
-# Components
-
-See "Folder Structure" above for the full component tree. Notable conventions:
-- Presentational components under `Room/UI/` and `Home/UI/` receive `room`/callback props and (mostly) contain no socket logic — the two exceptions are `ChatArea` and `Canvas`, which emit socket events directly for immediacy (sending a chat message, drawing a stroke) rather than bouncing every keystroke/pointer-move through `page.tsx`.
-- Several components still use untyped/`any` props (`Home.tsx`, `quickJoin.tsx`, `lobbyBanner.tsx`, `gameOver.tsx`, `turnEnd.tsx`) — flagged as a known gap in `doc/Works.md`, not yet fixed.
-- Component filenames are inconsistent in casing (e.g. `canvas.tsx` default-exports a lowercase `canvas` function, `chatManager.ts` is camelCase unlike its sibling `RoomManager.ts`/`GameManager.ts`) — an existing convention quirk, not a bug to silently "fix" unless asked. New manager files added later (`CanvasManager.ts`) follow the dominant PascalCase convention instead.
-- `gameStateBanner.tsx` remains an empty scaffold (typed `Props` never filled in, empty render body) and is not imported anywhere.
-
-# Services
-
-- `server/services/WordService.ts` — `WordProvider` interface + `StaticWordProvider` implementation, exported as a `wordService` singleton and injected into `GameManager` via `server/context.ts`. Swapping in a database/API-backed word source later only requires implementing the same `getRandomWords(count, exclude?)` shape.
-
-# Utilities
-
-- `server/utils/broadcastRoom.ts` — emits `room-state` to a room (per-socket serialization) and drives the recursive phase-timer scheduling loop (`schedulePhaseTimer`).
-- `server/utils/serializeRoom.ts` — converts internal `Room` → `PublicRoom`; masks `currentWord` to underscores for non-drawers except during `TURN_END`/`GAME_OVER`; only includes `wordOptions` for the current drawer.
-- `server/utils/gameDefaults.ts` — `createInitialGameFields()` (room creation defaults) and `resetTurnFields()` (per-turn reset, keeps scores/round intact; canvas reset is separate, via `CanvasManager.resetForNewTurn()`).
-- `server/utils/createPlayer.ts`, `generateRoomCode.ts` (6-char alphanumeric, collision-checked in `RoomManager`), `getRandomWord.ts` (thin/deprecated re-export of `WordService`).
+- Managers return `Result<T> = { success, data?, error? }` and never throw for expected failures. They never import socket.io; all emitting happens in `socket/` and `utils/broadcast*`.
+- Every new event goes through `on(EVENT, { parse, rateLimit, requirePlayer?, silent? }, handler)`, with a parser added in `validation/payloads.ts` and an event name in `shared/event.ts`. Never use `socket.on` for client events (the only exception is the built-in `disconnect`).
+- Handlers act as the `playerId` the guard provides, never `socket.id`.
+- Any way of removing a player must call `removePlayer()`; don't call `RoomManager.leaveRoom` directly from a handler.
+- Chat goes through `deliverChat`/`announce` so history stays consistent with what was delivered.
+- Error codes, events and config are `as const` maps in `shared/`, with SCREAMING_SNAKE_CASE keys and values (event values are kebab-case).
+- Internal types use `Map`/`Set`; `serializeRoom` converts them to arrays/records for clients (`Public*` types).
+- Logging: `createLogger(scope)` from `utils/logger.ts`, not `console.*`. Never log tokens or chat content.
+- Files under `server/` and `shared/` use relative imports; `@/*` maps to `src/*` for the frontend only.
 
 # Environment Variables
 
-Defined in `.env` (not committed — see `.gitignore`):
-- `DATABASE_URL` — Postgres connection string, consumed by `prisma.config.ts` and `src/lib/prisma.ts`.
-- `NODE_ENV` — standard Next.js/Node env flag; also directly checked in `room.tsx` to gate a dev-only debug overlay panel.
+See `.env.example`. Server: `PORT` (5000), `CLIENT_ORIGIN` (comma-separated; **required in production**, otherwise only `http://localhost:3000` can connect), `RECONNECT_GRACE_SECONDS` (30), `LOG_LEVEL`. Frontend: `NEXT_PUBLIC_SOCKET_URL` (`http://localhost:5000`). `NODE_ENV` is also read by the logger and the config warning.
 
-**Not environment-configured** (hardcoded — relevant if deploying beyond localhost):
-- Socket.IO server URL: `http://localhost:5000` in `src/lib/socket.ts`.
-- Socket.IO server port: `5000` in `server/index.ts`.
-- CORS allowed origin: `http://localhost:3000` in `server/index.ts`.
+# Testing
 
-# Third-party Integrations
+`npm test` runs `server/tests/**/*.test.ts`: GameManager (flow, scoring, leaving, hints), RoomManager (rooms, quick join, ready, settings, kick), chat (matching, profanity, routing, history), validation (parsers, rate limiter), and `socket.test.ts` (a real in-process server with real clients: payload rejection, a full turn with per-viewer state and chat leak checks, refresh/resume with canvas and history replay, grace expiry). `helpers.ts` provides `createTestGame()` with a deterministic word provider. Also run `npm run typecheck`, plus `npx eslint server shared` for server changes.
 
-- **Socket.IO** — realtime transport (client `socket.io-client`, server `socket.io`).
-- **Prisma + Postgres** — persistence layer (minimal current usage, see Database).
-- No other external services (no auth providers, analytics, payment, email, etc. found in the codebase).
+# Known Gaps
 
-# Existing Features
+**Frontend (to be addressed by the redesign):**
+- No UI yet for: room settings, kick, copy code/share link, `wordHint` rendering, `isPrivate`/public indicators.
+- Canvas toolbar tools (pencil/eraser/line/circle/square) are decorative. There's no undo, fill or high-DPI rendering, and pointer events aren't throttled.
+- `canvas.tsx` and `drawArea.tsx` export lowercase component names, which breaks `react-hooks` lint. `Home.tsx` and `quickJoin.tsx` still have `any` props.
+- Raw error codes (e.g. `USERNAME_TAKEN`) are shown directly in toasts.
+- Placeholder page metadata, about 6.6 MB of PNGs in `public/`, and dead buttons (Settings, Share, Join Friends). `TipCard` is only referenced in commented-out code, and the `@fontsource/ibm-plex-sans` dependency is unused.
 
-- Room lifecycle: create room, join by code, quick-join (first available room), leave room (with host reassignment / room deletion when empty), toggle-ready, disconnect handling (player removal + host reassignment + room-state broadcast; see "Known gaps" below for a caveat).
-- Game loop: start game (requires ≥2 players, all ready), per-turn word selection (3 random options, auto-pick on timeout, improved UX for both drawer and guessers), drawing phase with server-driven countdown, turn end → next turn/round, game over with final scores. The final turn of the game skips the `TURN_END` scoreboard and goes straight to `GAME_OVER`.
-- Server-driven phase timers synced to clients via a shared `phaseEndsAt` timestamp (client renders a local ticking countdown from it), with a `visibilitychange`-triggered re-sync so backgrounded tabs never show stale phase state.
-- Word masking: non-drawers see underscores for the current word except at `TURN_END`/`GAME_OVER`; word options are only sent to the current drawer.
-- Word bank: 500+ curated words across 10 categories (`shared/words.ts`), swappable behind the existing `WordProvider` interface.
-- Chat: room-scoped real-time messaging (`send-message`/`new-message`), rendered in a properly height-constrained, auto-scrolling, non-layout-breaking panel.
-- Guessing: every non-drawer chat message is evaluated against `currentWord` (case/whitespace-insensitive); correct guesses never leak the word into chat (replaced by a system message) and mark the player as having guessed; the turn ends immediately once everyone (except the drawer) has guessed.
-- Scoring: time-based points for the guesser (more for faster guesses, configurable min/max in `GAME_CONFIG`) plus fixed points for the drawer per correct guesser; scores persist across turns/rounds and only reset at `startGame`.
-- Multiplayer canvas: only the current drawer can draw (server- and client-enforced); strokes (start/draw/end) and clears are broadcast live to everyone else in the room; brush color and size are selectable; canvas auto-clears at the start of every turn (both server-side buffer and every client's bitmap).
-- Home page UI: username entry, create room, join-by-code, quick join.
-- Room page UI: player panel (ready state, host crown, drawer tag, live score), round progress indicator, timer, lobby banner (ready/start buttons), word-selection views (drawer picker + guesser waiting screen), turn-end/game-over overlays, functional draw-area with toolbar, functional chat panel, dev-only debug state panel.
-
-# Features In Progress / Known Gaps
-
-- **`gameStateBanner.tsx`**: file scaffolded (props type defined) but component body is empty and it isn't imported/used anywhere in `room.tsx`.
-- **`GameSession` type** (`server/types/game.ts`): defined but not currently used/imported anywhere else in the codebase — still looks like a planned refactor to split `Room` into lifecycle + session concerns that was never adopted.
-- **Canvas reconnect/snapshot support**: `CanvasManager` already buffers every stroke op per room, but nothing replays that buffer to a client that joins/reconnects mid-turn — a player who reconnects mid-drawing sees a blank canvas until the next stroke arrives. Explicitly deferred as a "Phase 2" concern when the canvas feature was built.
-- **Disconnect timer-cancellation gap**: `room.socket.ts`'s `disconnect` handler unconditionally calls `timerManager.clear(roomCode)` whenever *any* player disconnects, even if the room still has other players left and no new timer is scheduled to replace it. A transient disconnect (network blip, tab suspend) during any timed phase can silently freeze that room's auto-progression until a player action manually re-triggers a transition. Identified during the word-selection bug investigation; not fixed yet (out of scope for that task).
-- Demo Prisma API route (`src/app/api/users/route.ts`) and `User` model are not integrated with the socket-based player/session flow (no persistent accounts).
-- `doc/Works.md` (developer's own journal) additionally flags remaining cleanup: `RoomManager.createRoom()` still hardcodes `allowMidGameJoin`/`gameState`/`maxPlayers` instead of accepting them as parameters; `any` prop types remain in `Home.tsx`, `quickJoin.tsx`, `lobbyBanner.tsx`, `gameOver.tsx`, `turnEnd.tsx`; `RoomManager.leaveRoom()`'s empty-room branch still doesn't itself call `timerManager.clear()` (only the calling socket handlers do).
-
-# Coding Conventions
-
-- Strict TypeScript (`strict: true` in `tsconfig.json`); however some UI components still use untyped/`any` props (known gap, see above).
-- Server logic returns `Result<T> = { success: boolean; data?: T | null; error?: string }` rather than throwing — socket handlers check `result.success` and emit `EVENTS.ERROR` on failure (canvas handlers are the one exception: they check `result.success` but return silently rather than emitting an error, since non-drawer canvas events are an expected high-frequency no-op).
-- Error/event/config identifiers are centralized as `as const` object maps in `shared/` (`EVENTS`, `GAME_STATE`, `GAME_CONFIG`, `ROOM_ERRORS`, `GAME_ERRORS`, `CHAT_ERRORS`, `CHAT_MESSAGE_TYPE`) rather than string literals scattered through handlers.
-- Internal server types use `Map`/`Set` for O(1) player lookups; client-facing shared types use plain arrays (serialization boundary is `serializeRoom.ts`).
-- Socket handler files are grouped by domain (`room.socket.ts`, `game.socket.ts`, `chat.socket.ts`, `canvas.socket.ts`) and registered centrally in `socket/index.ts` — new event domains should follow this same `register*Handlers({ io, socket, ...managers })` pattern (canvas's handler omits `io` from its deps where it's genuinely unused, using `socket.to()` instead — see below).
-- Cross-manager dependencies are constructor-injected (see `server/context.ts`): `GameManager` takes `CanvasManager` (to clear per-turn canvas state on `startTurn`), `ChatManager` takes `GameManager` (to delegate scoring on a correct guess). Managers never import `socket.io` types directly — all broadcasting happens in the socket/broadcast layer, not inside a manager.
-- Broadcast scope matters and is chosen deliberately: `io.to(roomCode)` (includes the sender) is used for events where the sender has no local-optimistic echo of their own (chat messages, canvas clear); `socket.to(roomCode)` (excludes the sender) is used where the sender already rendered the effect locally before emitting (drawing strokes — the drawer draws on their own canvas immediately, then relays to everyone else).
-- Path alias `@/*` → `./src/*` (see `tsconfig.json`); files under `server/` and `shared/` use relative imports instead (they're outside `src/`).
-
-# Naming Conventions
-
-- Socket event name constants: kebab-case string values (e.g. `"create-room"`, `"start-stroke"`), SCREAMING_SNAKE_CASE keys in the `EVENTS` object.
-- Enum-like constants (`GAME_STATE`, `ROOM_ERRORS`, `GAME_ERRORS`, `CHAT_ERRORS`, `CHAT_MESSAGE_TYPE`): SCREAMING_SNAKE_CASE keys with SCREAMING_SNAKE_CASE string values.
-- React component files are inconsistently cased: some default-export a `PascalCase` function from a `camelCase`/lowercase filename (e.g. `canvas.tsx` → `canvas`, `chatArea.tsx` → `ChatArea`), others match Next.js/React convention (`PascalCase` file + export, e.g. `ActionCard.tsx`, `Timer.tsx`, `WordSelectionWaiting.tsx`). Follow whichever a given directory already does rather than normalizing across the codebase.
-- Server-internal types (`server/types/*`) are singular nouns (`Room`, `Player`); client-facing equivalents in `shared/` are prefixed `Public*` (`PublicRoom`, `PublicPlayer`). Payload types for a specific socket event live alongside their handler's domain in `server/types/*` (e.g. `StartStrokePayload`, `SendMessagePayload`).
+**Backend, by design:**
+- State is in memory on a single process, so a restart (including `tsx watch` reloads during development) ends every room. Running multiple instances isn't supported.
+- Kick is not a ban (no accounts), and there is no vote-kick.
+- Custom words are Latin-alphabet only, and the profanity filter is English-only.
+- A few strong profanity roots are matched inside words for usernames, so a rare real word containing one is rejected as a name.
 
 # Important Context
 
-- `README.md` still contains an unresolved git merge-conflict marker block (`<<<<<<< HEAD` / `=======` / `>>>>>>>`) mixing the default create-next-app README with a one-line project description — informational only, not something to silently "fix" without being asked.
-- Git history is uninformative for tracking feature evolution: all four original commits are literally titled "Initial commit". Since then, `doc/Works.md` is the closest thing to a change log — treat it as the authoritative narrative of *why* things changed, and current file contents as the authoritative *what*.
-- `tsconfig.json`'s `include` array has a stray malformed-looking extra entry (`"src/components/Room/UI/gameStateBanner"`, no extension) appended after the standard Next.js include list — likely an accidental editor artifact, not a deliberate config choice.
-- A large amount of the architecture described above (chat, guessing, scoring, the multiplayer canvas, the improved word-selection UX, the 500+ word bank, and the `ROUND_END`/last-turn state-machine refinements) exists only as uncommitted local work as of this writing — check `git status` before assuming the last commit reflects current behavior.
-- The dev workflow uses `tsx watch` for the server, which means editing any server-side file mid-session disconnects every connected client (their room state is wiped along with the process). This is expected during development, not a bug — but it can make a mid-game manual test look like a client-side glitch when it's actually the server restarting.
+- `doc/Works.md` is the human developer's own journal and may be out of date. Treat the current code as the source of truth.
+- `server/node_modules` was committed by accident in the past; it's now untracked and covered by `.gitignore`.
+- Live-test the server locally with `PORT=5055 RECONNECT_GRACE_SECONDS=2 npm run start:server` (a short grace period makes disconnect scenarios fast to test).

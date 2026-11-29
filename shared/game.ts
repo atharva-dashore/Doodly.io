@@ -1,16 +1,18 @@
 export const GAME_CONFIG = {
-    MAX_PLAYERS: 8,
-    MAX_ROUNDS: 3,
+    /** A game needs at least this many players to start — and to keep going. */
+    MIN_PLAYERS: 2,
     ROOM_CODE_LENGTH: 6,
+    // Max players, rounds and turn length are per-room — see shared/settings.ts.
 
     /** Seconds the drawer has to pick a word. */
     WORD_SELECTION_DURATION: 15,
-    /** Seconds per drawing turn. */
-    TURN_DURATION: 80,
     /** Seconds to show results before the next turn. */
     TURN_END_DELAY: 5,
-    /** Seconds before returning to lobby after game over. */
+    /** Seconds the final scoreboard shows before the room returns to the lobby. */
     GAME_OVER_DELAY: 10,
+
+    /** Seconds a disconnected player keeps their seat before being removed. */
+    RECONNECT_GRACE_PERIOD: 30,
 
     /** Points awarded for a correct guess made right at the last moment. */
     MIN_GUESS_POINTS: 50,

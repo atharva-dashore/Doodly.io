@@ -46,6 +46,7 @@ type RoomProps = {
     onStart: () => void;
     onLeave: () => void;
     onSelectWord: (word: string) => void;
+    onReturnToLobby: () => void;
     messages: ChatMessage[];
     onSendMessage: (message: string) => void;
     error?: string | null;
@@ -57,15 +58,11 @@ type RoomProps = {
 // ============================================================================
 
 /**
- * Returns the total duration (in seconds) of the current game phase,
- * used as the "total time" reference for the Timer component.
+ * Total duration (seconds) of the current phase — the Timer bar's 100%.
+ * Comes from the server so every phase (incl. turn-end / game-over) is right.
  */
 function getPhaseDuration(room: PublicRoom): number {
-    if (room.gameState === GAME_STATE.WORD_SELECTION) {
-        return room.wordSelectionDuration;
-    }
-
-    return room.turnDuration;
+    return room.phaseDuration || room.turnDuration;
 }
 
 /**
@@ -103,6 +100,7 @@ const RoomPage = ({
     onStart,
     onLeave,
     onSelectWord,
+    onReturnToLobby,
     messages,
     onSendMessage,
     error,
@@ -110,7 +108,7 @@ const RoomPage = ({
 }: RoomProps) => {
     // ---- Derived state -----------------------------------------------------
     const isDrawer = socketId === room.currentDrawerId;
-    const isHost = socketId === room.hostSocketId;
+    const isHost = socketId === room.hostId;
     const canDraw = isDrawer && room.gameState === GAME_STATE.DRAWING;
 
     // ---- Local state: countdown timer --------------------------------------
@@ -310,7 +308,12 @@ const RoomPage = ({
                             )}
 
                             {isGameOver && (
-                                <GameOver room={room} />
+                                <GameOver
+                                    room={room}
+                                    isHost={isHost}
+                                    timeLeft={timeLeft}
+                                    onReturnToLobby={onReturnToLobby}
+                                />
                             )}
 
 

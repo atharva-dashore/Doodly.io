@@ -1,131 +1,224 @@
-import { Server, Socket } from "socket.io";
-import { RoomManager } from "../managers/RoomManager";
-import { TimerManager } from "../managers/TimerManager";
+import { Socket } from "socket.io";
 import { EVENTS } from "../../shared/event";
-import { JoinRoomPayload } from "../types/joinRoomPayLoad";
+import { Result } from "../../shared/result";
 import { createPlayer } from "../utils/createPlayer";
-import { ROOM_ERRORS } from "../../shared/error";
+import { Room } from "../types/room";
+import { announce } from "../utils/broadcastChat";
 import {
     emitRoomState,
     emitRoomStateToSocket,
+    getSocketPlayerId,
 } from "../utils/broadcastRoom";
-import { serializeRoom } from "../utils/serializeRoom";
+import {
+    bindSocketToSeat,
+    handleSocketDisconnect,
+    removePlayer,
+    RoomServices,
+} from "../utils/roomMembership";
+import { createLogger } from "../utils/logger";
+import { GuardedOn } from "./guard";
+import {
+    parseCreateRoomPayload,
+    parseJoinRoomPayload,
+    parseKickPlayerPayload,
+    parseUpdateSettingsPayload,
+    parseResumeSessionPayload,
+    parseRoomCodePayload,
+    parseToggleReadyPayload,
+    parseUsernamePayload,
+} from "../validation/payloads";
+
+const log = createLogger("room");
 
 interface RoomSocketDeps {
-    io: Server;
     socket: Socket;
-    roomManager: RoomManager;
-    timerManager: TimerManager;
+    on: GuardedOn;
+    services: RoomServices;
 }
 
 export function registerRoomHandlers({
-    io,
     socket,
-    roomManager,
-    timerManager,
+    on,
+    services,
 }: RoomSocketDeps): void {
-    socket.on("disconnect", () => {
-        const roomCode = roomManager.getPlayerRoom(socket.id);
+    const { io, roomManager, sessionManager, chatManager } = services;
 
-        if (!roomCode) {
-            return;
-        }
+    /** Leaves the room this socket is seated in, if any (used before taking a new seat). */
+    const leaveCurrentSeat = () => {
+        const playerId = getSocketPlayerId(socket);
+        if (playerId) removePlayer(services, playerId);
+    };
 
-        const result = roomManager.leaveRoom(roomCode, socket.id);
-
-        if (!result.success) {
-            return;
-        }
-
-        timerManager.clear(roomCode);
-
-        if (result.data) {
-            emitRoomState(io, result.data);
-        }
-    });
-
-    socket.on(EVENTS.CREATE_ROOM, ({ username }: { username: string }) => {
-        const player = createPlayer(socket.id, username);
-        const room = roomManager.createRoom(player);
-
-        socket.join(room.roomCode);
-
-        socket.emit(EVENTS.ROOM_CREATED, {
-            room: serializeRoom(room, { viewerId: socket.id }),
-        });
-    });
-
-    socket.on(
-        EVENTS.JOIN_ROOM,
-        ({ roomCode, username }: JoinRoomPayload) => {
-            const player = createPlayer(socket.id, username);
-            const result = roomManager.joinRoom(roomCode, player);
-
-            if (!result.success || !result.data) {
-                socket.emit(EVENTS.ERROR, result);
-                return;
-            }
-
-            socket.join(roomCode);
-            emitRoomState(io, result.data);
-        }
-    );
-
-    socket.on(EVENTS.QUICK_JOIN, ({ username }: { username: string }) => {
-        const room = roomManager.quickJoin();
-
-        if (!room) {
-            socket.emit(EVENTS.ERROR, {
-                success: false,
-                error: ROOM_ERRORS.NO_AVAILABLE_ROOM,
-            });
-            return;
-        }
-
-        const player = createPlayer(socket.id, username);
-        const result = roomManager.joinRoom(room.roomCode, player);
-
+    /**
+     * Common tail for create / join / quick-join: issue the seat's session,
+     * bind this socket to it, and tell the room.
+     */
+    const takeSeat = (result: Result<Room>, playerId: string): void => {
         if (!result.success || !result.data) {
             socket.emit(EVENTS.ERROR, result);
             return;
         }
 
-        socket.join(result.data.roomCode);
-        emitRoomState(io, result.data);
-    });
+        const room = result.data;
+        const session = sessionManager.create(playerId, room.roomCode);
 
-    socket.on(EVENTS.GET_ROOM, ({ roomCode }: { roomCode: string }) => {
-        const room = roomManager.getRoom(roomCode);
-
-        if (!room) {
-            socket.emit(EVENTS.LEFT_ROOM);
-            return;
+        if (room.players.size === 1) {
+            log.info("room created", { roomCode: room.roomCode, isPrivate: room.isPrivate });
         }
 
-        const player = room.players.get(socket.id);
+        bindSocketToSeat(services, socket, playerId, room.roomCode);
+        socket.emit(EVENTS.SESSION, {
+            token: session.token,
+            playerId,
+            roomCode: room.roomCode,
+        });
 
-        if (!player) {
-            socket.emit(EVENTS.LEFT_ROOM);
-            return;
+        const username = room.players.get(playerId)?.username;
+
+        // A brand-new room has nobody to tell.
+        if (username && room.players.size > 1) {
+            announce(services, room.roomCode, `${username} joined the room.`);
         }
 
-        emitRoomStateToSocket(io, socket.id, room);
+        emitRoomState(io, room);
+    };
+
+    socket.on("disconnect", () => {
+        try {
+            handleSocketDisconnect(services, socket);
+        } catch (error) {
+            log.error("disconnect handler failed", error);
+        }
     });
 
-    socket.on(
-        EVENTS.TOGGLE_READY,
-        ({
-            roomCode,
-            isReady,
-        }: {
-            roomCode: string;
-            isReady: boolean;
-        }) => {
-            const result = roomManager.toggleReady(
-                roomCode,
-                socket.id,
-                isReady
+    // A socket holds at most one seat. Taking a new one (e.g. after using
+    // the browser's back button from a room) gives up the previous seat
+    // first, instead of leaving a ghost player — or an orphaned room — behind.
+
+    on(
+        EVENTS.CREATE_ROOM,
+        { parse: parseCreateRoomPayload, rateLimit: "ROOM_ACTION" },
+        ({ username, isPrivate, allowMidGameJoin }) => {
+            leaveCurrentSeat();
+
+            const playerId = sessionManager.newPlayerId();
+            takeSeat(
+                roomManager.createRoom(createPlayer(playerId, username), {
+                    isPrivate,
+                    allowMidGameJoin,
+                }),
+                playerId
             );
+        }
+    );
+
+    on(
+        EVENTS.JOIN_ROOM,
+        { parse: parseJoinRoomPayload, rateLimit: "ROOM_ACTION" },
+        ({ roomCode, username }) => {
+            const currentPlayerId = getSocketPlayerId(socket);
+
+            if (
+                currentPlayerId &&
+                roomManager.getPlayerRoom(currentPlayerId) === roomCode
+            ) {
+                // Already seated here (e.g. a double-submit) — just resync.
+                const room = roomManager.getRoom(roomCode);
+                if (room) emitRoomStateToSocket(socket, room);
+                return;
+            }
+
+            leaveCurrentSeat();
+
+            const playerId = sessionManager.newPlayerId();
+            takeSeat(
+                roomManager.joinRoom(roomCode, createPlayer(playerId, username)),
+                playerId
+            );
+        }
+    );
+
+    on(
+        EVENTS.QUICK_JOIN,
+        { parse: parseUsernamePayload, rateLimit: "ROOM_ACTION" },
+        ({ username }) => {
+            leaveCurrentSeat();
+
+            const playerId = sessionManager.newPlayerId();
+            takeSeat(
+                roomManager.quickJoin(createPlayer(playerId, username)),
+                playerId
+            );
+        }
+    );
+
+    /**
+     * Reclaims a seat after a page refresh or dropped connection. The token
+     * is the only proof of ownership; the public player id is never enough.
+     */
+    on(
+        EVENTS.RESUME_SESSION,
+        { parse: parseResumeSessionPayload, rateLimit: "SYNC" },
+        ({ roomCode, token }) => {
+            const session = sessionManager.findByToken(token);
+            const room = roomManager.getRoom(roomCode);
+            const player = session && room?.players.get(session.playerId);
+
+            if (!session || session.roomCode !== roomCode || !room || !player) {
+                socket.emit(EVENTS.SESSION_INVALID);
+                return;
+            }
+
+            const currentPlayerId = getSocketPlayerId(socket);
+
+            if (currentPlayerId && currentPlayerId !== player.id) {
+                // This socket was seated elsewhere; it's moving rooms.
+                removePlayer(services, currentPlayerId);
+            }
+
+            sessionManager.cancelRemoval(player.id);
+            bindSocketToSeat(services, socket, player.id, roomCode);
+            player.isConnected = true;
+
+            socket.emit(EVENTS.SESSION, {
+                token: session.token,
+                playerId: player.id,
+                roomCode,
+            });
+            socket.emit(EVENTS.CHAT_HISTORY, {
+                messages: chatManager.getHistory(roomCode, player.id),
+            });
+
+            // Everyone sees the player come back from "away".
+            emitRoomState(io, room);
+        }
+    );
+
+    on(
+        EVENTS.GET_ROOM,
+        { parse: parseRoomCodePayload, rateLimit: "SYNC" },
+        ({ roomCode }) => {
+            const playerId = getSocketPlayerId(socket);
+            const room = roomManager.getRoom(roomCode);
+
+            if (!room || !playerId || !room.players.has(playerId)) {
+                socket.emit(EVENTS.SESSION_INVALID);
+                return;
+            }
+
+            emitRoomStateToSocket(socket, room);
+        }
+    );
+
+    on(
+        EVENTS.TOGGLE_READY,
+        {
+            parse: parseToggleReadyPayload,
+            rateLimit: "LOBBY_ACTION",
+            requirePlayer: true,
+        },
+        ({ roomCode, isReady }, playerId) => {
+            const result = roomManager.toggleReady(roomCode, playerId, isReady);
 
             if (!result.success || !result.data) {
                 socket.emit(EVENTS.ERROR, result);
@@ -136,20 +229,58 @@ export function registerRoomHandlers({
         }
     );
 
-    socket.on(EVENTS.LEAVE_ROOM, ({ roomCode }: { roomCode: string }) => {
-        const result = roomManager.leaveRoom(roomCode, socket.id);
+    on(
+        EVENTS.UPDATE_SETTINGS,
+        {
+            parse: parseUpdateSettingsPayload,
+            rateLimit: "LOBBY_ACTION",
+            requirePlayer: true,
+        },
+        ({ roomCode, settings }, playerId) => {
+            const result = roomManager.updateSettings(roomCode, playerId, settings);
 
-        if (!result.success) {
-            socket.emit(EVENTS.ERROR, result);
-            return;
-        }
+            if (!result.success || !result.data) {
+                socket.emit(EVENTS.ERROR, result);
+                return;
+            }
 
-        timerManager.clear(roomCode);
-        socket.leave(roomCode);
-        socket.emit(EVENTS.LEFT_ROOM);
-
-        if (result.data) {
             emitRoomState(io, result.data);
         }
-    });
+    );
+
+    on(
+        EVENTS.KICK_PLAYER,
+        {
+            parse: parseKickPlayerPayload,
+            rateLimit: "LOBBY_ACTION",
+            requirePlayer: true,
+        },
+        ({ roomCode, playerId: targetId }, playerId) => {
+            const check = roomManager.canKick(roomCode, playerId, targetId);
+
+            if (!check.success) {
+                socket.emit(EVENTS.ERROR, check);
+                return;
+            }
+
+            // Tell the kicked player before their socket is detached from the room.
+            const targetSocketId = sessionManager.getSocketId(targetId);
+            if (targetSocketId) {
+                io.to(targetSocketId).emit(EVENTS.KICKED);
+            }
+
+            removePlayer(services, targetId, "kicked");
+        }
+    );
+
+    on(
+        EVENTS.LEAVE_ROOM,
+        { parse: parseRoomCodePayload, rateLimit: "LOBBY_ACTION" },
+        () => {
+            // Explicit leave: immediate, no grace period. Always acknowledged,
+            // so the client navigates home even if the seat was already gone.
+            leaveCurrentSeat();
+            socket.emit(EVENTS.LEFT_ROOM);
+        }
+    );
 }

@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { socket } from "@/lib/socket";
+import { clearSession, loadSession, saveSession, StoredSession } from "@/lib/session";
 import Page from "@/components/Room/room";
 import { EVENTS } from "../../../../shared/event";
 import { PublicRoom } from "../../../../shared/room";
@@ -14,25 +15,38 @@ export default function RoomPage({
     params: Promise<{ roomCode: string }>;
 }) {
     const router = useRouter();
-    const { roomCode } = use(params);
+    const { roomCode: rawRoomCode } = use(params);
+    const roomCode = rawRoomCode.toUpperCase();
 
     const [room, setRoom] = useState<PublicRoom | null>(null);
-    const [socketId, setSocketId] = useState<string | undefined>(
-        socket.id ?? undefined
-    );
+    // Our stable player id (from the session) — NOT socket.id, which
+    // changes on every reconnect.
+    const [playerId, setPlayerId] = useState<string | undefined>(undefined);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        setMessages([]);
+        const session = loadSession();
 
-        const getRoom = () => {
-            socket.emit(EVENTS.GET_ROOM, { roomCode });
+        // No seat in this room (e.g. a friend opened a shared link):
+        // send them to the home page with the code pre-filled to join.
+        if (!session || session.roomCode !== roomCode) {
+            router.replace(`/?room=${roomCode}`);
+            return;
+        }
+
+        // playerId arrives via SESSION and chat via CHAT_HISTORY — both sent
+        // by the server in reply to resume, before the first room state.
+        const resume = () => {
+            socket.emit(EVENTS.RESUME_SESSION, {
+                roomCode,
+                token: session.token,
+            });
         };
 
-        const onConnect = () => {
-            setSocketId(socket.id);
-            getRoom();
+        const onSession = (next: StoredSession) => {
+            saveSession(next);
+            setPlayerId(next.playerId);
         };
 
         const onRoomState = ({ room }: { room: PublicRoom }) => {
@@ -43,11 +57,33 @@ export default function RoomPage({
             setMessages((prev) => [...prev, message]);
         };
 
-        const onError = (err: any) => {
+        const onChatHistory = ({ messages }: { messages: ChatMessage[] }) => {
+            setMessages(messages);
+        };
+
+        const onError = (err: { error?: string } | undefined) => {
             setError(err?.error ?? "Something went wrong. Please try again.");
         };
 
         const onLeftRoom = () => {
+            clearSession();
+            router.replace("/");
+        };
+
+        // Seat is gone (grace period expired, room deleted): offer to rejoin.
+        const onSessionInvalid = () => {
+            clearSession();
+            router.replace(`/?room=${roomCode}`);
+        };
+
+        // The host removed us from the room.
+        const onKicked = () => {
+            clearSession();
+            router.replace("/");
+        };
+
+        // This seat was resumed in another tab; that tab owns it now.
+        const onSessionReplaced = () => {
             router.replace("/");
         };
 
@@ -56,38 +92,50 @@ export default function RoomPage({
         // tab becomes visible again instead of waiting on a stale render.
         const onVisibilityChange = () => {
             if (document.visibilityState === "visible" && socket.connected) {
-                getRoom();
+                socket.emit(EVENTS.GET_ROOM, { roomCode });
             }
         };
 
-        socket.on("connect", onConnect);
+        // Every (re)connection — first load, refresh, network blip — resumes the seat.
+        socket.on("connect", resume);
+        socket.on(EVENTS.SESSION, onSession);
         socket.on(EVENTS.ROOM_STATE, onRoomState);
         socket.on(EVENTS.NEW_MESSAGE, onNewMessage);
+        socket.on(EVENTS.CHAT_HISTORY, onChatHistory);
         socket.on(EVENTS.ERROR, onError);
         socket.on(EVENTS.LEFT_ROOM, onLeftRoom);
+        socket.on(EVENTS.SESSION_INVALID, onSessionInvalid);
+        socket.on(EVENTS.SESSION_REPLACED, onSessionReplaced);
+        socket.on(EVENTS.KICKED, onKicked);
         document.addEventListener("visibilitychange", onVisibilityChange);
 
-        socket.connect();
-
         if (socket.connected) {
-            setSocketId(socket.id);
-            getRoom();
+            resume();
+        } else {
+            socket.connect();
         }
 
         return () => {
-            socket.off("connect", onConnect);
+            socket.off("connect", resume);
+            socket.off(EVENTS.SESSION, onSession);
             socket.off(EVENTS.ROOM_STATE, onRoomState);
             socket.off(EVENTS.NEW_MESSAGE, onNewMessage);
+            socket.off(EVENTS.CHAT_HISTORY, onChatHistory);
             socket.off(EVENTS.ERROR, onError);
             socket.off(EVENTS.LEFT_ROOM, onLeftRoom);
+            socket.off(EVENTS.SESSION_INVALID, onSessionInvalid);
+            socket.off(EVENTS.SESSION_REPLACED, onSessionReplaced);
+            socket.off(EVENTS.KICKED, onKicked);
             document.removeEventListener("visibilitychange", onVisibilityChange);
         };
     }, [roomCode, router]);
 
     const toggleReady = () => {
+        const self = room?.players.find((player) => player.id === playerId);
+
         socket.emit(EVENTS.TOGGLE_READY, {
             roomCode,
-            isReady: true,
+            isReady: !self?.isReady,
         });
     };
 
@@ -97,6 +145,10 @@ export default function RoomPage({
 
     const selectWord = (word: string) => {
         socket.emit(EVENTS.SELECT_WORD, { roomCode, word });
+    };
+
+    const returnToLobby = () => {
+        socket.emit(EVENTS.RETURN_TO_LOBBY, { roomCode });
     };
 
     const leaveRoom = () => {
@@ -114,11 +166,12 @@ export default function RoomPage({
     return (
         <Page
             room={room}
-            socketId={socketId}
+            socketId={playerId}
             onReady={toggleReady}
             onStart={startGame}
             onLeave={leaveRoom}
             onSelectWord={selectWord}
+            onReturnToLobby={returnToLobby}
             messages={messages}
             onSendMessage={sendMessage}
             error={error}

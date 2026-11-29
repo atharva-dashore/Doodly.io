@@ -12,9 +12,9 @@ import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 
-export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onDismissError }: any) {
+export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onDismissError, initialRoomCode = "" }: any) {
 
-    const [username, setUsername] = useState<String>("")
+    const [username, setUsername] = useState("")
     const [roomcode, setRoomcode] = useState("")
 
     const [showPrompt, setShowPrompt] = useState(false)
@@ -27,9 +27,12 @@ export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onD
 
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-    const [activeCard, setActiveCard] = useState<"create_room" | "join_code" | null>(null);
+    // Arriving from a shared room link opens the Join card with the code filled in.
+    const [activeCard, setActiveCard] = useState<"create_room" | "join_code" | null>(
+        initialRoomCode ? "join_code" : null
+    );
 
-    const [roomCode, setRoomCode] = useState("");
+    const [roomCode, setRoomCode] = useState<string>(initialRoomCode);
     const [allowMidJoin, setAllowMidJoin] = useState(false);
 
     const [formError, setFormError] = useState<string | null>(null);
@@ -47,12 +50,39 @@ export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onD
         return () => clearTimeout(timeout);
     }, [toastMessage]);
 
-    const handleQuickJoin = (name: string) => {
-        if (!name.trim()) {
+    // Every entry point (quick join, create, join by code) uses the one
+    // username field in the Quick Join card.
+    const requireUsername = (): string | null => {
+        const name = username.trim();
+
+        if (!name) {
             setFormError("Please enter a username to continue.");
+            return null;
+        }
+
+        return name;
+    };
+
+    const handleQuickJoin = () => {
+        const name = requireUsername();
+        if (name) onQuickJoin(name);
+    };
+
+    const handleCreateRoom = () => {
+        const name = requireUsername();
+        if (name) onCreateRoom(name, allowMidJoin);
+    };
+
+    const handleJoinRoom = () => {
+        const name = requireUsername();
+        if (!name) return;
+
+        if (!roomCode.trim()) {
+            setFormError("Please enter a room code.");
             return;
         }
-        onQuickJoin(name);
+
+        onJoinRoom(roomCode.trim(), name);
     };
 
 
@@ -169,7 +199,7 @@ export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onD
                                             feature="create_room"
                                             active={activeCard === "create_room"}
                                             onClick={() => setActiveCard("create_room")}
-                                            onSubmit={() => onCreateRoom(allowMidJoin)}
+                                            onSubmit={handleCreateRoom}
                                         >
                                             <label className="flex items-center gap-3 text-white">
                                                 <input
@@ -191,14 +221,14 @@ export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onD
                                             feature="join_code"
                                             active={activeCard === "join_code"}
                                             onClick={() => setActiveCard("join_code")}
-                                            onSubmit={() => onJoinRoom(roomCode)}
+                                            onSubmit={handleJoinRoom}
                                         >
                                             <input
                                                 value={roomCode}
                                                 onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                                                 onKeyDown={(e) => {
                                                     if (e.key === "Enter") {
-                                                        onJoinRoom(roomCode);
+                                                        handleJoinRoom();
                                                     }
                                                 }}
                                                 placeholder="ROOM CODE"

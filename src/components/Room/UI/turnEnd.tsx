@@ -8,7 +8,7 @@ type TurnEndProps = {
 const turnEnd = ({ room }: TurnEndProps) => {
     return (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-            <div className="text-black p-4 sm:p-6 rounded-md w-full max-w-[380px] max-h-full overflow-y-auto">
+            <div className="bg-[#FDF8ED] text-[#173B63] p-4 sm:p-6 rounded-md w-full max-w-[380px] max-h-full overflow-y-auto">
                 <h2 className="text-xl font-bold text-center">
                     Turn End
                 </h2>
@@ -23,19 +23,30 @@ const turnEnd = ({ room }: TurnEndProps) => {
                         <span>Score</span>
                     </div>
 
-                    {room.players.map((player) => (
-                        <div
-                            key={player.id}
-                            className="flex justify-between py-2"
-                        >
-                            <span>
-                                {player.username}
-                                {player.isDrawer && " (Drawer)"}
-                            </span>
+                    {[...room.players]
+                        .sort((a, b) => (room.turnScores[b.id] ?? 0) - (room.turnScores[a.id] ?? 0))
+                        .map((player) => {
+                            const gained = room.turnScores[player.id] ?? 0;
 
-                            <span>{player.score}</span>
-                        </div>
-                    ))}
+                            return (
+                                <div
+                                    key={player.id}
+                                    className="flex justify-between py-2"
+                                >
+                                    <span>
+                                        {player.username}
+                                        {player.isDrawer && " (Drawer)"}
+                                    </span>
+
+                                    <span>
+                                        {player.score}
+                                        <span className={gained > 0 ? "ml-2 text-green-700" : "ml-2 opacity-50"}>
+                                            +{gained}
+                                        </span>
+                                    </span>
+                                </div>
+                            );
+                        })}
                 </div>
             </div>
         </div>
