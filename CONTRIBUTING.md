@@ -6,7 +6,6 @@ Thanks for taking a look. Doodly is a small portfolio project, but it follows a 
 
 ```bash
 npm install
-cp .env.example .env
 npm run server    # terminal 1 — game server on :5000
 npm run dev       # terminal 2 — web app on :3000
 ```
@@ -22,8 +21,6 @@ npm run format:check   # or `npm run format` to fix
 npm test
 npm run build
 ```
-
-CI runs the same checks on every push and pull request.
 
 ## Guidelines
 

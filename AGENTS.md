@@ -25,11 +25,11 @@ npm run dev           # web app, http://localhost:3000
 npm test              # server test suite (node:test via tsx)
 npm run typecheck     # tsc --noEmit across src, server, shared
 npm run lint          # eslint
-npm run format        # prettier --write (format:check in CI)
+npm run format        # prettier --write (format:check to verify)
 npm run build         # production build of the web app
 ```
 
-Before finishing any change, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run format:check`. CI (`.github/workflows/ci.yml`) runs the same checks plus `npm run build`.
+Before finishing any change, run `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check` and `npm run build`.
 
 ## Map
 
@@ -82,7 +82,8 @@ Before finishing any change, run `npm run typecheck`, `npm run lint`, `npm test`
 ## Rules for agents
 
 - **Never push, deploy, or rewrite git history without the maintainer's explicit approval for that action.** Pushing `main` deploys to production (Vercel + Render).
-- Never commit secrets. `.env*` is git-ignored except `.env.example`.
+- Commit messages carry no AI attribution (no `Co-Authored-By` trailers).
+- Never commit secrets. `.env*` is git-ignored; environment variables are documented in `README.md`.
 - Read the Next.js docs in `node_modules/next/dist/docs/` before using a Next API (see the block at the top).
 - Keep `README.md`, `docs/ARCHITECTURE.md` and this file accurate when you change behaviour they describe.
 - Don't invent features or facts in docs; check the code.

@@ -66,12 +66,12 @@ Read the full write-up in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
-| Layer             | Tools                                                            |
-| ----------------- | ---------------------------------------------------------------- |
-| Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4    |
-| Realtime server   | Node.js, Express 5, Socket.IO 4, run with `tsx`                  |
-| Testing & quality | Node's built-in test runner, ESLint, Prettier, GitHub Actions CI |
-| Hosting           | Vercel (frontend), Render (game server)                          |
+| Layer             | Tools                                                         |
+| ----------------- | ------------------------------------------------------------- |
+| Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Realtime server   | Node.js, Express 5, Socket.IO 4, run with `tsx`               |
+| Testing & quality | Node's built-in test runner, ESLint, Prettier                 |
+| Hosting           | Vercel (frontend), Render (game server)                       |
 
 No UI, animation or icon libraries: motion is CSS, icons are an authored SVG set, and sound is synthesized with the Web Audio API.
 
@@ -82,8 +82,7 @@ Requires **Node.js 20+**.
 ```bash
 git clone https://github.com/atharva-dashore/Doodly.io.git
 cd Doodly.io
-npm install
-cp .env.example .env     # defaults work for local development
+npm install              # the defaults below work for local development, no .env needed
 
 npm run server           # game server → http://localhost:5000
 npm run dev              # web app     → http://localhost:3000
@@ -104,7 +103,7 @@ Open http://localhost:3000 in two browser tabs — each tab is its own player.
 
 ### Configuration
 
-All variables are documented in [`.env.example`](.env.example).
+Set these in a `.env` file or your host's dashboard; the defaults work for local development.
 
 | Variable                  | Service     | Default                                                 |
 | ------------------------- | ----------- | ------------------------------------------------------- |
