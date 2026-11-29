@@ -48,7 +48,7 @@ All variables are documented in [`.env.example`](.env.example).
 |---|---|---|
 | `NEXT_PUBLIC_SOCKET_URL` | frontend | `http://localhost:5000` |
 | `PORT` | server | `5000` |
-| `CLIENT_ORIGIN` | server | `http://localhost:3000`. **Set this in production**, comma-separated for several origins |
+| `CLIENT_ORIGIN` | server | `https://doodly-io.vercel.app` and `http://localhost:3000`. Setting it replaces the defaults; comma-separate several origins |
 | `RECONNECT_GRACE_SECONDS` | server | `30` |
 | `LOG_LEVEL` | server | `info` in production, `debug` otherwise |
 

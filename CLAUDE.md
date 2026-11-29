@@ -149,7 +149,7 @@ LOBBY → WORD_SELECTION → DRAWING → TURN_END → WORD_SELECTION (next drawe
 
 # Environment Variables
 
-See `.env.example`. Server: `PORT` (5000), `CLIENT_ORIGIN` (comma-separated; **required in production**, otherwise only `http://localhost:3000` can connect), `RECONNECT_GRACE_SECONDS` (30), `LOG_LEVEL`. Frontend: `NEXT_PUBLIC_SOCKET_URL` (`http://localhost:5000`). `NODE_ENV` is also read by the logger and the config warning.
+See `.env.example`. Server: `PORT` (5000), `CLIENT_ORIGIN` (comma-separated; defaults to `https://doodly-io.vercel.app` + `http://localhost:3000`, and setting it replaces the defaults), `RECONNECT_GRACE_SECONDS` (30), `LOG_LEVEL`. Frontend: `NEXT_PUBLIC_SOCKET_URL` (`http://localhost:5000`). `NODE_ENV` is also read by the logger and the config warning.
 
 # Testing
 

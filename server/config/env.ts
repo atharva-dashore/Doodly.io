@@ -1,8 +1,13 @@
 import { GAME_CONFIG } from "../../shared/game";
 import { createLogger } from "../utils/logger";
 
-const DEV_CLIENT_ORIGINS = ["http://localhost:3000"];
+/** The live frontend plus local development — allowed even with no env config. */
+const DEFAULT_CLIENT_ORIGINS = [
+    "https://doodly-io.vercel.app",
+    "http://localhost:3000",
+];
 
+/** Origins are compared exactly, so normalize: trim, drop trailing slashes. */
 function parseOrigins(value: string | undefined): string[] {
     if (!value) {
         return [];
@@ -17,15 +22,18 @@ function parseOrigins(value: string | undefined): string[] {
 const configuredOrigins = parseOrigins(process.env.CLIENT_ORIGIN);
 
 if (configuredOrigins.length === 0 && process.env.NODE_ENV === "production") {
-    createLogger("config").warn(
-        "CLIENT_ORIGIN is not set — only localhost clients can connect. " +
-            "Set CLIENT_ORIGIN to your frontend URL (comma-separate multiple)."
+    createLogger("config").info(
+        `CLIENT_ORIGIN not set — using defaults: ${DEFAULT_CLIENT_ORIGINS.join(", ")}`
     );
 }
 
-/** Browser origins allowed to open a socket connection. */
+/**
+ * Browser origins allowed to open a socket connection. CLIENT_ORIGIN
+ * (comma-separated) replaces the defaults entirely when set — e.g. to add a
+ * custom domain or a Vercel preview URL, list every origin you need.
+ */
 export const CLIENT_ORIGINS: readonly string[] =
-    configuredOrigins.length > 0 ? configuredOrigins : DEV_CLIENT_ORIGINS;
+    configuredOrigins.length > 0 ? configuredOrigins : DEFAULT_CLIENT_ORIGINS;
 
 export const PORT = Number(process.env.PORT) || 5000;
 
