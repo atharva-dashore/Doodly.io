@@ -16,6 +16,8 @@ export interface Room {
     isPrivate: boolean;
     allowMidGameJoin: boolean;
     settings: RoomSettings;
+    /** Public rooms only: target player id → ids of players voting to kick them. */
+    voteKicks: Map<string, Set<string>>;
 
     createdAt: Date;
 

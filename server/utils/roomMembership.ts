@@ -61,7 +61,7 @@ export function bindSocketToSeat(
  * leave, grace period expiring, or moving to another room. Repairs game
  * state, and frees every per-room resource when the room is emptied.
  */
-export type RemovalReason = "left" | "kicked";
+export type RemovalReason = "left" | "kicked" | "voted";
 
 export function removePlayer(
     services: RoomServices,
@@ -124,7 +124,9 @@ export function removePlayer(
             roomCode,
             reason === "kicked"
                 ? `${username} was removed by the host.`
-                : `${username} left the room.`
+                : reason === "voted"
+                  ? `${username} was voted out.`
+                  : `${username} left the room.`
         );
     }
 

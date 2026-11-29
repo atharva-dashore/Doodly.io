@@ -4,7 +4,10 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { socket } from "@/lib/socket";
 import { clearSession, loadSession, saveSession, StoredSession } from "@/lib/session";
-import Page from "@/components/Room/room";
+import RoomScreen from "@/components/Room/RoomScreen";
+import type { RoomActions } from "@/components/Room/types";
+import { Misprint } from "@/components/ui/Misprint";
+import type { RoomSettings } from "../../../../shared/settings";
 import { EVENTS } from "../../../../shared/event";
 import { PublicRoom } from "../../../../shared/room";
 import { ChatMessage } from "../../../../shared/chat";
@@ -159,21 +162,40 @@ export default function RoomPage({
         socket.emit(EVENTS.SEND_MESSAGE, { roomCode, message });
     };
 
+    const actions: RoomActions = {
+        toggleReady,
+        startGame,
+        selectWord,
+        sendMessage,
+        returnToLobby,
+        leave: leaveRoom,
+        updateSettings: (settings: Partial<RoomSettings>) =>
+            socket.emit(EVENTS.UPDATE_SETTINGS, { roomCode, settings }),
+        kick: (targetId: string) => socket.emit(EVENTS.KICK_PLAYER, { roomCode, playerId: targetId }),
+        voteKick: (targetId: string) => socket.emit(EVENTS.VOTE_KICK, { roomCode, playerId: targetId }),
+    };
+
     if (!room) {
-        return <>Loading...</>;
+        return (
+            <div className="halftone grid min-h-dvh place-items-center px-6 font-sans text-ink">
+                <div className="flex flex-col items-center gap-3 text-center" role="status">
+                    <p className="text-[56px] leading-none">
+                        <Misprint animate>doodly</Misprint>
+                    </p>
+                    <p className="text-[17px] font-bold text-blue">
+                        Joining room <span className="tracking-[0.14em]">{roomCode}</span>…
+                    </p>
+                </div>
+            </div>
+        );
     }
 
     return (
-        <Page
+        <RoomScreen
             room={room}
-            socketId={playerId}
-            onReady={toggleReady}
-            onStart={startGame}
-            onLeave={leaveRoom}
-            onSelectWord={selectWord}
-            onReturnToLobby={returnToLobby}
+            selfId={playerId}
             messages={messages}
-            onSendMessage={sendMessage}
+            actions={actions}
             error={error}
             onDismissError={() => setError(null)}
         />

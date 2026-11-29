@@ -1,27 +1,21 @@
-import { Bungee, Raleway, Jersey_25, Oswald } from "next/font/google";
+import { Bagel_Fat_One, Figtree } from "next/font/google";
 
-export const bungee = Bungee({
+// Doodly type system (Two Ink).
+// Bagel Fat One: chunky lowercase display, printed in blue over a pink layer.
+// Figtree: UI and body. Exposed as CSS variables and mapped to Tailwind's
+// font-display / font-sans in globals.css.
+
+export const bagelFatOne = Bagel_Fat_One({
   subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-bungee",
+  weight: "400",
+  variable: "--font-bagel",
+  display: "swap",
 });
 
-export const raleway = Raleway({
+export const figtree = Figtree({
   subsets: ["latin"],
-  weight: ["500"],
-})
+  variable: "--font-figtree",
+  display: "swap",
+});
 
-export const raleway600 = Raleway({
-  subsets: ["latin"],
-  weight: ["600"],
-})
-
-export const jersey25 = Jersey_25({
-  subsets: ["latin"],
-  weight: ["400"],
-})
-
-export const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["500"]
-})
+export const fontVariables = [bagelFatOne.variable, figtree.variable].join(" ");

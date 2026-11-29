@@ -1,69 +1,167 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* =========================================================================
+   Doodly — "Two Ink" design tokens
+   A two-colour risograph print you play in. Cool newsprint with a blue
+   halftone; federal-blue ink for type and lines; fluoro pink for shapes,
+   the drawer's ink and misregistration (never for text); where the two
+   overlap you get purple — the colour of a correct guess.
+   One fixed theme (no dark mode).
+   ========================================================================= */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Paper */
+  --color-paper: #e9eae5;        /* page ground (newsprint) */
+  --color-panel: #f4f5f1;        /* cards, panels */
+  --color-blank: #fbfbf8;        /* drawing surface, inputs */
+
+  /* Blue ink — every text tone passes 4.5:1 on paper and panels */
+  --color-blue: #2b4ba8;         /* headings, lines, primary fill */
+  --color-ink: #1b2a66;          /* body text */
+  --color-ink-muted: #4a5584;
+  --color-ink-faint: #5b6690;    /* minimum for readable text */
+  --color-blue-mist: #d5d7e2;    /* tracks, quiet fills — never text */
+
+  /* Pink ink — shapes and the drawer only, never text */
+  --color-pink: #ff48b0;
+  --color-pink-deep: #a3165f;    /* text-safe pink, for the rare pink word */
+  --color-pink-wash: rgb(255 72 176 / 0.16);
+
+  /* Overlap — success */
+  --color-overlap: #5a2a8c;
+
+  /* Type */
+  --font-display: var(--font-bagel), "Arial Rounded MT Bold", sans-serif;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  /* Depth — soft, offset, blue-tinted */
+  --shadow-card: 0 18px 40px rgb(27 42 102 / 0.18);
+  --shadow-panel: 0 10px 26px rgb(27 42 102 / 0.12);
+  --shadow-lift: 0 6px 14px rgb(27 42 102 / 0.16);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ---- Browser surfaces, themed from the palette ------------------------- */
+
+::selection {
+  background: var(--color-pink);
+  color: var(--color-ink);
+}
+
+html {
+  caret-color: var(--color-blue);
+  scrollbar-color: var(--color-blue-mist) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-blue-mist);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-blue);
+  outline-offset: 3px;
+}
+
+/* Inputs show focus as a ring on their own pill instead of a floating outline. */
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* ---- Halftone ground --------------------------------------------------- */
+/* A fine blue dot screen, like the paper's been through the drum. */
+
+.halftone {
+  background-color: var(--color-paper);
+  background-image: radial-gradient(rgb(43 75 168 / 0.1) 1.1px, transparent 1.3px);
+  background-size: 7px 7px;
+}
+
+/* Visually hidden but available to assistive tech. */
+.sr-only-doodly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Motion ------------------------------------------------------------ */
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-bungee), sans-serif;
-  word-spacing: 2px;
+/* A chat line feeding off the drum. */
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-@keyframes pulse-lines {
-  0%,
+/* The overlap blooming: a pill lands slightly big and settles. */
+@keyframes overlap-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
   100% {
-    opacity: 0.25;
+    transform: none;
   }
-  50% {
+}
+
+/* Ink layers drifting into register (used by misprinted display type). */
+@keyframes register-in {
+  from {
+    transform: translate(12px, 8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
     opacity: 1;
   }
 }
 
-/* Home page ambient decoration motion — kept intentionally tiny/slow so
-   objects read as "sitting on paper" rather than animated UI chrome. */
-@keyframes paper-drift {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate(2px, -3px) rotate(0.6deg);
-  }
-}
-
-@keyframes clip-wobble {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(1.5deg);
-  }
-}
-
-@keyframes idle-bob {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-2px);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

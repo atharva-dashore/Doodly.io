@@ -50,6 +50,8 @@ export interface PublicRoom {
     wordOptions?: string[];
 
     guessedPlayerIds: string[];
+    /** Public rooms: who has voted to kick whom (target id → voter ids). */
+    voteKicks: Record<string, string[]>;
     /** Points each player earned this turn (guessers and drawer), by player id. */
     turnScores: Record<string, number>;
 

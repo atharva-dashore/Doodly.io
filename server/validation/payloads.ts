@@ -306,6 +306,7 @@ export const parseUpdateSettingsPayload: PayloadParser<UpdateSettingsPayload> = 
     return ok({ roomCode: room.data.roomCode, settings });
 };
 
+/** Also used by vote-kick: same shape. */
 export interface KickPlayerPayload {
     roomCode: string;
     playerId: string;

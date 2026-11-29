@@ -12,7 +12,8 @@ Built with **Next.js 16 / React 19** (frontend) and a separate **Express + Socke
 - **Reconnect**: a refresh or dropped connection keeps your seat for 30 seconds, and the canvas and chat are restored.
 - **Fair chat**: the word can't leak through chat. The drawer and players who already guessed only see each other, near-miss guesses are hidden from other guessers, and close guesses get a private nudge.
 - **Safety**: every socket event is validated and rate-limited, usernames and chat go through a profanity filter, and connections are allowed only from the configured frontend URL.
-- **Host tools**: kick players, and return to the lobby early.
+- **Moderation**: the host can kick players in private rooms; in public rooms anyone can vote to remove a player, and a majority of the others removes them.
+- **Feel**: a Two Ink risograph look (see [`DESIGN.md`](DESIGN.md)), synthesized sound effects with a mute toggle, and reduced-motion support.
 
 ## Getting started
 

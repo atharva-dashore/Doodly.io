@@ -78,6 +78,9 @@ export function serializeRoom(
         wordOptions: isDrawer ? [...room.wordOptions] : undefined,
         guessedPlayerIds: [...room.guessedPlayerIds],
         turnScores: Object.fromEntries(room.turnScores),
+        voteKicks: Object.fromEntries(
+            [...room.voteKicks].map(([target, voters]) => [target, [...voters]])
+        ),
         turnDuration: room.settings.turnDuration,
         wordSelectionDuration: room.wordSelectionDuration,
         remainingTime: room.remainingTime,

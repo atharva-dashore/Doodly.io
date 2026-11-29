@@ -1,299 +1,301 @@
-import BlueprintBackground from "@/components/blueprintBackground/blueprintBackground";
-import BlueprintFrame from "@/components/blueprintBackground/BlueprintFrame";
-import Sidebar from "@/components/Home/UI/sidebar";
-import ActionCard from "@/components/Home/UI/ActionCard";
-import QuickJoinCard from "@/components/Home/UI/quickJoin";
-import ContentPrompt from "../components/contentPrompt";
-import Toast from "../components/toast";
+"use client";
 
-import Image from "next/image";
-import { bungee } from "@/lib/fonts";
-import { Menu } from "lucide-react";
-import { useEffect, useState } from "react";
-import { motion, MotionConfig } from "framer-motion";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Misprint } from "@/components/ui/Misprint";
+import { Notice } from "@/components/ui/Notice";
+import { SoundToggle } from "@/components/ui/SoundToggle";
+import { Stamp } from "@/components/ui/Stamp";
+import { USERNAME_RULES, normalizeRoomCode } from "../../../shared/validation";
+import ExampleRound from "./ExampleRound";
+import HowItWorks from "./HowItWorks";
 
-export default function Home({ onCreateRoom, onJoinRoom, onQuickJoin, error, onDismissError, initialRoomCode = "" }: any) {
+export type HomeAction = "quick" | "create" | "join";
+export type ConnectionState = "connecting" | "connected" | "slow";
 
-    const [username, setUsername] = useState("")
-    const [roomcode, setRoomcode] = useState("")
+type HomeProps = {
+    onQuickJoin: (username: string) => void;
+    onCreateRoom: (username: string) => void;
+    onJoinRoom: (roomCode: string, username: string) => void;
+    /** Which request is in flight (buttons show progress, double-submits are blocked). */
+    pending: HomeAction | null;
+    connection: ConnectionState;
+    error: string | null;
+    onDismissError: () => void;
+    /** Set when arriving from a shared room link (/?room=CODE). */
+    initialRoomCode?: string;
+};
 
-    const [showPrompt, setShowPrompt] = useState(false)
-    const [promptType, setPromptType] = useState<"about" | "howToPlay">("about")
+const NAME_KEY = "doodly:name";
 
-    const openPrompt = (type: "about" | "howToPlay") => {
-        setPromptType(type);
-        setShowPrompt(true);
-    };
+function readSavedName(): string {
+    try {
+        return localStorage.getItem(NAME_KEY) ?? "";
+    } catch {
+        return "";
+    }
+}
 
-    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+function saveName(name: string): void {
+    try {
+        localStorage.setItem(NAME_KEY, name);
+    } catch {
+        // Storage blocked — the name just won't be remembered.
+    }
+}
 
-    // Arriving from a shared room link opens the Join card with the code filled in.
-    const [activeCard, setActiveCard] = useState<"create_room" | "join_code" | null>(
-        initialRoomCode ? "join_code" : null
-    );
+export default function Home({
+    onQuickJoin,
+    onCreateRoom,
+    onJoinRoom,
+    pending,
+    connection,
+    error,
+    onDismissError,
+    initialRoomCode = "",
+}: HomeProps) {
+    // The name field is uncontrolled so a remembered name can be filled in
+    // after mount without a re-render.
+    const nameRef = useRef<HTMLInputElement>(null);
+    const [nameError, setNameError] = useState<string | null>(null);
+    const [roomCode, setRoomCode] = useState(initialRoomCode);
+    const [codeError, setCodeError] = useState<string | null>(null);
 
-    const [roomCode, setRoomCode] = useState<string>(initialRoomCode);
-    const [allowMidJoin, setAllowMidJoin] = useState(false);
-
-    const [formError, setFormError] = useState<string | null>(null);
-    const toastMessage = formError ?? error ?? null;
-
-    const dismissToast = () => {
-        setFormError(null);
-        onDismissError?.();
-    };
+    const invited = normalizeRoomCode(initialRoomCode);
+    const busy = pending !== null;
+    const offline = connection !== "connected";
 
     useEffect(() => {
-        if (!toastMessage) return;
+        const input = nameRef.current;
+        const saved = readSavedName();
+        if (input && saved && !input.value) input.value = saved;
+    }, []);
 
-        const timeout = setTimeout(dismissToast, 4000);
-        return () => clearTimeout(timeout);
-    }, [toastMessage]);
-
-    // Every entry point (quick join, create, join by code) uses the one
-    // username field in the Quick Join card.
-    const requireUsername = (): string | null => {
-        const name = username.trim();
+    const takeName = (): string | null => {
+        const name = nameRef.current?.value.trim() ?? "";
 
         if (!name) {
-            setFormError("Please enter a username to continue.");
+            setNameError("Type a name first.");
+            nameRef.current?.focus();
             return null;
         }
 
+        setNameError(null);
+        saveName(name);
         return name;
     };
 
-    const handleQuickJoin = () => {
-        const name = requireUsername();
-        if (name) onQuickJoin(name);
-    };
-
-    const handleCreateRoom = () => {
-        const name = requireUsername();
-        if (name) onCreateRoom(name, allowMidJoin);
-    };
-
-    const handleJoinRoom = () => {
-        const name = requireUsername();
+    const joinByCode = (code: string) => {
+        const name = takeName();
         if (!name) return;
 
-        if (!roomCode.trim()) {
-            setFormError("Please enter a room code.");
+        const normalized = normalizeRoomCode(code);
+        if (!normalized) {
+            setCodeError("Room codes are 6 letters or numbers.");
             return;
         }
 
-        onJoinRoom(roomCode.trim(), name);
+        setCodeError(null);
+        onJoinRoom(normalized, name);
     };
 
+    // Enter in the name field does the primary thing: join the invite, or Quick Play.
+    const submitPrimary = (event: FormEvent) => {
+        event.preventDefault();
+        if (busy || offline) return;
 
+        if (invited) {
+            joinByCode(invited);
+            return;
+        }
+
+        const name = takeName();
+        if (name) onQuickJoin(name);
+    };
+
+    const submitCode = (event: FormEvent) => {
+        event.preventDefault();
+        if (busy || offline) return;
+        joinByCode(roomCode);
+    };
+
+    const createPrivate = () => {
+        if (busy || offline) return;
+        const name = takeName();
+        if (name) onCreateRoom(name);
+    };
+
+    const quickPlay = () => {
+        if (busy || offline) return;
+        const name = takeName();
+        if (name) onQuickJoin(name);
+    };
 
     return (
-        <MotionConfig reducedMotion="user">
-        <BlueprintBackground>
-            <BlueprintFrame>
-                <div className="relative min-h-[calc(100vh-32px)] sm:min-h-[calc(100vh-24px)] xl:h-[calc(100vh-32px)]">
+        <div id="top" className="halftone relative min-h-full overflow-x-clip font-sans text-ink">
+            {/* The two inks as big flat shapes, overprinting where they meet. Decorative. */}
+            {/* On phones they sit lower, behind the example round, never behind the form. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[1320px] overflow-hidden lg:h-[980px]">
+                <div className="absolute -right-[150px] top-[860px] size-[360px] rounded-full bg-pink opacity-90 mix-blend-multiply lg:-right-[140px] lg:top-[110px] lg:size-[620px]" />
+                <div className="absolute -left-[110px] top-[990px] size-[320px] rounded-full bg-[#2f7fd0] opacity-90 mix-blend-multiply lg:left-auto lg:right-[140px] lg:top-[330px] lg:size-[520px]" />
+            </div>
 
-                    {/* Decorations — the only source of continuous idle motion on
-                        the page; tiny drift/wobble so they read as physical
-                        objects resting on the blueprint sheet, not UI chrome. */}
+            <div className="relative mx-auto flex w-full max-w-[1440px] flex-col px-4 pb-16 pt-5 sm:px-8 lg:px-14 lg:pt-7">
+                <header className="mb-8 flex items-center justify-between gap-6 lg:mb-10">
+                    <Link href="/" aria-label="Doodly home" className="text-[34px] leading-none no-underline">
+                        <Misprint offset={[0.08, 0.06]}>doodly</Misprint>
+                    </Link>
+                    <nav aria-label="Main" className="flex items-center gap-6 text-[17px] font-bold text-blue">
+                        <a href="#how-to-play" className="underline decoration-2 underline-offset-[6px] hover:decoration-[3px]">
+                            How to play
+                        </a>
+                        <SoundToggle />
+                    </nav>
+                </header>
 
-                    <Image src="/left_pin.png" alt="" width={185} height={185} draggable={false} className="hidden xl:block absolute -top-7 -left-3 pointer-events-none select-none motion-safe:animate-[clip-wobble_7s_ease-in-out_infinite]" />
-                    <Image src="/pin_corner.png" alt="" width={148} height={118} draggable={false} className="hidden xl:block absolute -top-2 -right-1 pointer-events-none select-none motion-safe:animate-[clip-wobble_8.5s_ease-in-out_infinite] [animation-delay:-2s]" />
-                    <Image src="/paper_corner.png" alt="" width={150} height={150} draggable={false} className="hidden xl:block absolute bottom-0 left-0 pointer-events-none select-none motion-safe:animate-[paper-drift_11s_ease-in-out_infinite]" />
-                    <Image src="/triangle_scale.png" alt="" width={120} height={120} draggable={false} className="hidden xl:block absolute bottom-2 right-3 pointer-events-none select-none motion-safe:animate-[paper-drift_13s_ease-in-out_infinite] [animation-delay:-4s]" />
+                <main className="grid items-center gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+                    <section className="flex flex-col gap-7">
+                        <h1 className="text-[clamp(72px,10.4vw,150px)] leading-[0.84] tracking-[-0.01em]">
+                            <Misprint offset={[0.045, 0.03]} animate>
+                                draw.
+                                <br />
+                                guess.
+                                <br />
+                                gotcha.
+                            </Misprint>
+                        </h1>
+                        <p className="max-w-[42ch] text-[19px] font-medium leading-normal text-ink">
+                            The drawer prints in pink, guessers in blue. Land the word and the two inks overlap — that
+                            purple is you, guessing right. No sign-up, you’re in a game in seconds.
+                        </p>
 
-                    {/* <Image src="/bm2.png" alt="" width={62} height={62} draggable={false} className="hidden lg:block absolute top-[120px] left-[42px] pointer-events-none select-none opacity-90" />
-                    <Image src="/bm1.png" alt="" width={48} height={48} draggable={false} className="hidden lg:block absolute top-[118px] right-[120px] pointer-events-none select-none opacity-90" /> */}
+                        {invited ? (
+                            <p className="flex flex-wrap items-center gap-2 text-[17px] font-semibold">
+                                <Stamp kind="host">Invite</Stamp>
+                                You’ve been invited to room
+                                <b className="text-lg tracking-[0.14em] text-blue">{invited}</b>
+                            </p>
+                        ) : null}
 
-                    {/* Mobile / tablet menu toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setIsSidebarOpen(true)}
-                        aria-label="Open menu"
-                        className="xl:hidden absolute left-3 top-3 md:left-4 md:top-4 z-30 flex h-10 w-10 md:h-11 md:w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
-                    >
-                        <Menu size={20} />
-                    </button>
-
-                    <div className="grid h-full grid-cols-1 xl:grid-cols-[260px_1fr] gap-2 md:gap-4 xl:gap-12 px-4 sm:px-6 md:px-10 py-6 md:py-8">
-
-                        {/* Sidebar */}
-
-                        <Sidebar
-                            isOpen={isSidebarOpen}
-                            onClose={() => setIsSidebarOpen(false)}
-                            onAboutClick={() => openPrompt("about")}
-                            onHowToPlayClick={() => openPrompt("howToPlay")}
-                        />
-
-
-
-
-
-                        {/* Main */}
-
-                        <div className="flex h-full flex-col border-0 border-emerald-500">
-
-                            {/*Logo*/}
-                            <motion.div
-                                initial={{ opacity: 0, y: -10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.5, ease: "easeOut" }}
-                                className="flex flex-col xl:flex-row items-center xl:items-start justify-center xl:justify-around gap-2 pt-8 sm:pt-0 md:pt-6 xl:pt-0"
-                            >
-                                <div className="flex flex-col items-center xl:items-start gap-1">
-                                    <motion.div
-                                        initial={{ clipPath: "inset(0 100% 0 0)", opacity: 0.4 }}
-                                        animate={{ clipPath: "inset(0 0% 0 0)", opacity: 1 }}
-                                        transition={{ duration: 0.7, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
-                                        className="flex items-end"
-                                    >
-                                        <Image src="/doodly.png" alt="doodle" width={500} height={300} draggable="false" priority className="w-[220px] sm:w-[280px] md:w-[360px] lg:w-[420px] xl:w-[500px] h-auto" />
-                                        <Image src="/io.png" alt="Skribbl" width={65} height={300} draggable="false" priority className="w-[29px] sm:w-[36px] md:w-[47px] lg:w-[55px] xl:w-[65px] h-auto self-end" />
-                                    </motion.div>
-                                    <div>
-                                        <Image src="/dash.png" alt="Skribbl" width={450} height={300} draggable="false" priority className="w-[198px] sm:w-[252px] md:w-[324px] lg:w-[378px] xl:w-[450px] h-auto -mt-2 translate-x-[8%]" />
-                                    </div>
-                                    <div className={`flex gap-2 sm:gap-3 self-center items-center text-sm sm:text-base text-white/70 border-0 border-yellow-500 ${bungee.className}`}>
-                                        <span>PLAY.</span>
-                                        <span>GUESS.</span>
-                                        <span>HAVE FUN!</span>
-                                        <Image src="/smiley.png" alt="Skribbl" width={30} height={300} draggable="false" className="w-5 sm:w-6 lg:w-[30px] h-auto" />
-                                    </div>
-                                </div>
-
-                                <div className="hidden xl:block">
-                                    <Image src="/bm1.png" alt="Skribbl" width={50} height={300} draggable="false" className="w-9 lg:w-[50px] h-auto" />
-                                </div>
-                            </motion.div>
-
-
-                            {/* Body */}
-
-                            <div className="mt-4 md:mt-8 xl:mt-0 flex flex-col xl:flex-row xl:flex-wrap flex-1 gap-6 md:gap-8 px-0 sm:px-5 md:mx-auto md:max-w-2xl lg:max-w-3xl xl:max-w-none xl:mx-0 pb-6 md:pb-10 xl:pb-0">
-
-                                {/* Left Side */}
-
-                                <div className="flex w-full xl:flex-1 xl:basis-[480px] xl:min-w-[420px] xl:max-w-[560px] flex-col mx-auto xl:mx-0">
-
-                                    <div className="pt-0 xl:pt-5">
-                                        <QuickJoinCard username={username} setUsername={setUsername} onQuickJoin={handleQuickJoin} />
-                                    </div>
-
-                                    {/* <div className="mt-5 px-8">
-                                        <TipCard tip="The faster you guess, the more points you earn!" />
-                                    </div> */}
-
-                                </div>
-
-                                {/* Right Side */}
-
-                                <div className="flex flex-1 xl:basis-[360px] xl:min-w-[320px] flex-col gap-4 md:gap-6 xl:gap-4 pt-1">
-
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.4, delay: 0.35, ease: "easeOut" }}
-                                    >
-                                        <ActionCard
-                                            feature="create_room"
-                                            active={activeCard === "create_room"}
-                                            onClick={() => setActiveCard("create_room")}
-                                            onSubmit={handleCreateRoom}
-                                        >
-                                            <label className="flex items-center gap-3 text-white">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={allowMidJoin}
-                                                    onChange={(e) => setAllowMidJoin(e.target.checked)}
-                                                />
-                                                Allow Mid-game Joining
-                                            </label>
-                                        </ActionCard>
-                                    </motion.div>
-
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.4, delay: 0.45, ease: "easeOut" }}
-                                    >
-                                        <ActionCard
-                                            feature="join_code"
-                                            active={activeCard === "join_code"}
-                                            onClick={() => setActiveCard("join_code")}
-                                            onSubmit={handleJoinRoom}
-                                        >
-                                            <input
-                                                value={roomCode}
-                                                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === "Enter") {
-                                                        handleJoinRoom();
-                                                    }
-                                                }}
-                                                placeholder="ROOM CODE"
-                                                className="w-full rounded-md border border-white/40 bg-transparent px-3 py-2 text-white outline-none placeholder:text-white/50"
-                                                autoFocus
-                                            />
-                                        </ActionCard>
-                                    </motion.div>
-
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.4, delay: 0.55, ease: "easeOut" }}
-                                    >
-                                        <ActionCard feature="join_friends" />
-                                    </motion.div>
-
-                                </div>
-
+                        <form onSubmit={submitPrimary} className="flex max-w-[620px] flex-col gap-3" noValidate>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                                <Field
+                                    ref={nameRef}
+                                    label="Pick a name"
+                                    size="lg"
+                                    name="username"
+                                    autoComplete="nickname"
+                                    maxLength={USERNAME_RULES.MAX_LENGTH}
+                                    placeholder="e.g. ink_goblin"
+                                    error={nameError}
+                                    wrapperClassName="flex-1"
+                                    onChange={() => nameError && setNameError(null)}
+                                />
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="lg"
+                                    disabled={busy || offline}
+                                    className={nameError ? "sm:mb-[28px]" : undefined}
+                                >
+                                    {invited
+                                        ? pending === "join"
+                                            ? "joining…"
+                                            : `join ${invited.toLowerCase()}`
+                                        : pending === "quick"
+                                          ? "finding a game…"
+                                          : "play now"}
+                                </Button>
                             </div>
+                            <ConnectionNote connection={connection} />
+                        </form>
 
+                        <div className="flex max-w-[620px] flex-wrap items-start gap-3">
+                            {invited ? (
+                                <Button variant="outline" onClick={quickPlay} disabled={busy || offline}>
+                                    {pending === "quick" ? "Finding a game…" : "Quick play instead"}
+                                </Button>
+                            ) : null}
+                            <Button variant="outline" onClick={createPrivate} disabled={busy || offline}>
+                                {pending === "create" ? "Making your room…" : "Make a private room"}
+                            </Button>
 
-
-
+                            {!invited ? (
+                                <form onSubmit={submitCode} className="flex flex-wrap items-start gap-3" noValidate>
+                                    <Field
+                                        label="Join with a code"
+                                        hideLabel
+                                        name="roomCode"
+                                        value={roomCode}
+                                        onChange={(e) => {
+                                            setRoomCode(e.target.value.toUpperCase());
+                                            if (codeError) setCodeError(null);
+                                        }}
+                                        placeholder="Room code"
+                                        maxLength={6}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        error={codeError}
+                                        wrapperClassName="w-[160px]"
+                                        className="uppercase tracking-[0.16em] placeholder:normal-case placeholder:tracking-normal"
+                                    />
+                                    <Button type="submit" variant="quiet" disabled={busy || offline}>
+                                        {pending === "join" ? "Joining…" : "Join"}
+                                    </Button>
+                                </form>
+                            ) : null}
                         </div>
+                    </section>
 
-
-
-
-
-
-
-
-
+                    <div className="relative lg:pl-10">
+                        <div className="mx-auto max-w-[460px]">
+                            <ExampleRound />
+                        </div>
                     </div>
+                </main>
 
+                <ul className="mt-14 flex flex-wrap items-center gap-x-4 gap-y-2 text-base font-bold text-ink">
+                    <li>No sign-up</li>
+                    <li aria-hidden="true" className="size-2 rounded-full bg-pink" />
+                    <li>Nobody can leak the word in chat</li>
+                    <li aria-hidden="true" className="size-2 rounded-full bg-pink" />
+                    <li>Refresh and keep your seat</li>
+                </ul>
 
-                    {/* Prompt */}
-                    {showPrompt && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
-                            <div
-                                className="w-full sm:w-[90vw] max-w-3xl h-[85vh] sm:h-[80vh] max-h-[700px] bg-[#FDF8ED] rounded-2xl border-[3px] border-[#D8C9A5] shadow-2xl overflow-hidden relative" >
-
-                                <button onClick={() => setShowPrompt(false)} className="absolute right-4 sm:right-5 top-3 sm:top-4 text-3xl font-bold text-[#173B63] hover:opacity-70" >
-                                    ×
-                                </button>
-
-                                <div className="h-full overflow-y-auto p-5 sm:p-8">
-                                    <ContentPrompt type={promptType} />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-
-                    {/* Toast */}
-                    {toastMessage && (
-                        <div className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-50">
-                            <Toast message={toastMessage} onClose={dismissToast} />
-                        </div>
-                    )}
-
+                <div className="mt-28 lg:mt-36">
+                    <HowItWorks />
                 </div>
-            </BlueprintFrame>
-        </BlueprintBackground>
-        </MotionConfig>
+
+                <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t-2 border-blue pt-6 text-sm font-bold text-ink-muted">
+                    <span className="flex flex-col gap-1">
+                        <span>Doodly — a drawing and guessing game</span>
+                        <span className="font-medium">
+                            No accounts, no tracking. Chat isn’t saved — rooms vanish when everyone leaves.
+                        </span>
+                    </span>
+                    <a href="#top" className="text-blue underline decoration-2 underline-offset-4">
+                        Back to top
+                    </a>
+                </footer>
+            </div>
+
+            <Notice message={error} onClose={onDismissError} />
+        </div>
+    );
+}
+
+/** Tells the player why the buttons are waiting — free-tier servers can take a while to wake. */
+function ConnectionNote({ connection }: { connection: ConnectionState }) {
+    if (connection === "connected") return null;
+
+    return (
+        <p role="status" className="flex items-center gap-2 pl-6 text-[15px] font-medium text-ink-muted">
+            <span aria-hidden="true" className="inline-block size-2.5 animate-pulse rounded-full bg-pink" />
+            {connection === "slow"
+                ? "Still connecting — the game server may be waking up. This can take up to a minute."
+                : "Connecting to the game server…"}
+        </p>
     );
 }

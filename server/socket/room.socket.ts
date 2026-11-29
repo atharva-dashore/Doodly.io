@@ -274,6 +274,35 @@ export function registerRoomHandlers({
     );
 
     on(
+        EVENTS.VOTE_KICK,
+        {
+            parse: parseKickPlayerPayload,
+            rateLimit: "LOBBY_ACTION",
+            requirePlayer: true,
+        },
+        ({ roomCode, playerId: targetId }, playerId) => {
+            const result = roomManager.voteKick(roomCode, playerId, targetId);
+
+            if (!result.success || !result.data) {
+                socket.emit(EVENTS.ERROR, result);
+                return;
+            }
+
+            if (!result.data.kicked) {
+                emitRoomState(io, result.data.room);
+                return;
+            }
+
+            const targetSocketId = sessionManager.getSocketId(targetId);
+            if (targetSocketId) {
+                io.to(targetSocketId).emit(EVENTS.KICKED);
+            }
+
+            removePlayer(services, targetId, "voted");
+        }
+    );
+
+    on(
         EVENTS.LEAVE_ROOM,
         { parse: parseRoomCodePayload, rateLimit: "LOBBY_ACTION" },
         () => {

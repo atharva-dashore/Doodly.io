@@ -117,6 +117,26 @@ describe("RoomManager — ready, mid-game join, settings, kick", () => {
         assert.equal(update(ids[0], { maxRounds: 2 }).error, "INVALID_GAME_STATE");
     });
 
+    test("vote-kick: public rooms only; a majority of the others removes", () => {
+        const rooms = new RoomManager();
+        const room = rooms.quickJoin(player("a")).data!; // public
+        ["b", "c", "d"].forEach((id) => rooms.joinRoom(room.roomCode, player(id)));
+
+        assert.equal(rooms.voteKick(room.roomCode, "a", "a").error, "CANNOT_KICK_SELF");
+        // 3 others besides "d" → 2 votes needed.
+        assert.equal(rooms.voteKick(room.roomCode, "a", "d").data!.kicked, false);
+        assert.equal(rooms.voteKick(room.roomCode, "a", "d").data!.kicked, false, "same voter twice counts once");
+        assert.equal(rooms.voteKick(room.roomCode, "b", "d").data!.kicked, true);
+
+        // A leaver's votes stop counting.
+        rooms.voteKick(room.roomCode, "c", "b");
+        rooms.leaveRoom(room.roomCode, "c");
+        assert.equal(room.voteKicks.get("b")?.size ?? 0, 0);
+
+        const priv = createTestGame(["A", "B"]);
+        assert.equal(priv.roomManager.voteKick(priv.room.roomCode, priv.ids[1], priv.ids[0]).error, "VOTE_KICK_UNAVAILABLE");
+    });
+
     test("kick: host only, never yourself, only players in the room", () => {
         const { room, roomManager, ids } = createTestGame(["A", "B"]);
 

@@ -17,18 +17,12 @@ Derived from the current code. See `CLAUDE.md` for the architecture behind each 
 
 **Earlier:** room system, ready system, chat, time-based scoring, a multiplayer canvas (5 colors, 3 sizes, clear), and a 570+ word bank.
 
+**Frontend redesign (2026-11):** the "Two Ink" risograph design system (`DESIGN.md`), a rebuilt home page with a looping example round, a rebuilt room (lobby with host settings, a sharp canvas with ten colors, brush sizes and an eraser, phase overlays, the turn-end word reveal and game over), friendly error messages, synthesized sound with mute, vote-kick for public rooms, an app icon, a social preview card and a 404 page.
+
 # Remaining
 
-**Frontend (a full redesign is planned):**
+This is a portfolio project, so these are optional:
 
-- There's no UI yet for room settings, kick, copy code/share link, or the per-letter `wordHint`.
-- The canvas toolbar's pencil/eraser/line/circle/square icons are decorative. There's no undo or fill, the canvas isn't high-DPI, and pointer events aren't throttled.
-- Untyped `any` props remain in `Home.tsx` and `quickJoin.tsx`, and `canvas.tsx`/`drawArea.tsx` have lowercase component names, which breaks the React hooks lint rules.
-- Placeholder metadata ("Create Next App"), 6.6 MB of PNG assets, and dead buttons (Settings, Share, Join Friends).
-- Raw error codes are shown to users; they need friendly messages.
-
-**Backend, by design or out of scope:**
-
-- State is in memory on a single process, so a restart ends every room and there's no horizontal scaling.
-- Kick is not a ban: there are no accounts, so a kicked player can rejoin with the code. There's no vote-kick for public rooms.
-- Custom words are Latin letters only, and the profanity filter is English-only.
+- Canvas undo and a fill bucket; player avatars.
+- Frontend tests; checks on real touch devices and on Safari/Firefox.
+- State is in memory on a single server process, so a restart ends every room.

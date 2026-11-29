@@ -95,6 +95,7 @@ export class RoomManager {
                 customWords: [...DEFAULT_ROOM_SETTINGS.customWords],
             },
             allowMidGameJoin: options.allowMidGameJoin,
+            voteKicks: new Map(),
             createdAt: new Date(),
             ...createInitialGameFields(),
         };
@@ -284,6 +285,10 @@ export class RoomManager {
         room.players.delete(playerId);
         this.playerRooms.delete(playerId);
 
+        // Their pending vote-kick (against them, or by them) no longer counts.
+        room.voteKicks.delete(playerId);
+        for (const voters of room.voteKicks.values()) voters.delete(playerId);
+
         if (room.players.size === 0) {
             this.rooms.delete(roomCode);
 
@@ -370,6 +375,42 @@ export class RoomManager {
         }
 
         return { success: true, data: room };
+    }
+
+    /**
+     * Public rooms have no trusted host, so players remove each other by vote:
+     * a majority of the other connected players. Returns whether the target
+     * is now out (the caller removes them).
+     */
+    voteKick(roomCode: string, voterId: string, targetId: string): Result<{ room: Room; kicked: boolean }> {
+        const room = this.rooms.get(roomCode);
+
+        if (!room) {
+            return { success: false, error: ROOM_ERRORS.ROOM_NOT_FOUND };
+        }
+
+        if (room.isPrivate) {
+            return { success: false, error: SETTINGS_ERRORS.VOTE_KICK_UNAVAILABLE };
+        }
+
+        if (voterId === targetId) {
+            return { success: false, error: SETTINGS_ERRORS.CANNOT_KICK_SELF };
+        }
+
+        if (!room.players.has(voterId) || !room.players.has(targetId)) {
+            return { success: false, error: ROOM_ERRORS.PLAYER_NOT_FOUND };
+        }
+
+        const voters = room.voteKicks.get(targetId) ?? new Set<string>();
+        voters.add(voterId);
+        room.voteKicks.set(targetId, voters);
+
+        const eligible = [...room.players.values()].filter(
+            (player) => player.id !== targetId && player.isConnected
+        ).length;
+        const needed = Math.floor(eligible / 2) + 1;
+
+        return { success: true, data: { room, kicked: voters.size >= needed } };
     }
 
     getRoomCount(): number {

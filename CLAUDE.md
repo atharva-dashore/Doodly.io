@@ -4,11 +4,11 @@
 
 Real-time multiplayer drawing-and-guessing game (skribbl.io-style). Each turn one player picks a word and draws it; everyone else guesses in chat, and faster guesses score more. Game state (rooms, turns, timers, canvas strokes, chat routing) is fully server-authoritative and pushed to clients over Socket.IO.
 
-**Status (2026-11):** the backend went through a seven-batch hardening pass (validation and security, room lifecycle, state machine, reconnect, chat and guessing, gameplay features, cleanup). The **frontend is scheduled for a full redesign**. Its current components are the old UI with only the minimal edits needed to keep it working against the new backend, so several new server features have no UI yet (see Known Gaps).
+**Status (2026-11):** the backend went through a seven-batch hardening pass, and the frontend was fully redesigned in the "Two Ink" risograph style (see `DESIGN.md` for the design system and `PRODUCT.md` for product context). This is a **portfolio project**: keep changes at demo-quality depth rather than hardening rare edge cases.
 
 # Tech Stack
 
-- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, lucide-react.
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. No animation or icon libraries: motion is CSS, icons are an authored SVG set, sound is synthesized Web Audio.
 - **Game server**: Node.js + Express 5 + Socket.IO 4, run as its own process with `tsx` (not a Next.js API route).
 - **Tests**: Node's built-in runner (`node:test`) through `tsx --test`. No test framework dependency.
 - **No database.** All state is in memory in the server process. (A Prisma demo was removed in commit `dacd690`.)
@@ -66,7 +66,10 @@ shared/                 Imported by BOTH client and server (keep framework-agnos
 src/
   app/page.tsx            Home: owns socket listeners for create/join; saves the session; reads ?room=
   app/room/[roomCode]/page.tsx  Room: resumes the seat on every connect; owns room/messages/playerId state
-  components/Home/, components/Room/   Current (pre-redesign) UI
+  components/ui/          Two Ink primitives (Misprint, Button, Field, Stamp, Card, Notice, SoundToggle, Icon)
+  components/Home/        Home page (hero, looping ExampleRound, HowItWorks)
+  components/Room/        Room screen (RoomScreen, RoomHeader, DrawingBoard, PlayerList, ChatPanel, LobbyPanel, Overlays, useGameSounds)
+  app/icon.svg, app/opengraph-image.tsx, app/not-found.tsx   Icon, social card, 404
   lib/socket.ts           Client socket (NEXT_PUBLIC_SOCKET_URL, autoConnect off)
   lib/session.ts          save/load/clear the seat in sessionStorage (guarded)
   lib/fonts.ts            next/font families
@@ -157,16 +160,13 @@ See `.env.example`. Server: `PORT` (5000), `CLIENT_ORIGIN` (comma-separated; def
 
 # Known Gaps
 
-**Frontend (to be addressed by the redesign):**
-- No UI yet for: room settings, kick, copy code/share link, `wordHint` rendering, `isPrivate`/public indicators.
-- Canvas toolbar tools (pencil/eraser/line/circle/square) are decorative. There's no undo, fill or high-DPI rendering, and pointer events aren't throttled.
-- `canvas.tsx` and `drawArea.tsx` export lowercase component names, which breaks `react-hooks` lint. `Home.tsx` and `quickJoin.tsx` still have `any` props.
-- Raw error codes (e.g. `USERNAME_TAKEN`) are shown directly in toasts.
-- Placeholder page metadata, about 6.6 MB of PNGs in `public/`, and dead buttons (Settings, Share, Join Friends). `TipCard` is only referenced in commented-out code, and the `@fontsource/ibm-plex-sans` dependency is unused.
+**Frontend:**
+- No undo or fill bucket on the canvas; no avatars.
+- No frontend tests (the server has a suite); real-device touch drawing and Safari/Firefox are untested.
 
 **Backend, by design:**
 - State is in memory on a single process, so a restart (including `tsx watch` reloads during development) ends every room. Running multiple instances isn't supported.
-- Kick is not a ban (no accounts), and there is no vote-kick.
+- Kick and vote-kick (public rooms: majority of other connected players) are not bans — no accounts, so a removed player can rejoin.
 - Custom words are Latin-alphabet only, and the profanity filter is English-only.
 - A few strong profanity roots are matched inside words for usernames, so a rare real word containing one is rejected as a name.
 

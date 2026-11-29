@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Two inks overprinting: pink + blue, purple where they overlap. -->
+  <defs>
+    <clipPath id="pink"><circle cx="25" cy="27" r="17"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#E9EAE5"/>
+  <circle cx="25" cy="27" r="17" fill="#FF48B0"/>
+  <circle cx="39" cy="38" r="17" fill="#2F7FD0"/>
+  <circle cx="39" cy="38" r="17" fill="#5A2A8C" clip-path="url(#pink)"/>
+</svg>

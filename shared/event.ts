@@ -19,6 +19,8 @@ export const EVENTS = {
 
   UPDATE_SETTINGS: "update-settings",
   KICK_PLAYER: "kick-player",
+  /** Public rooms: any player can vote to remove another; a majority removes them. */
+  VOTE_KICK: "vote-kick",
   /** Server → client: the host removed you from the room. */
   KICKED: "kicked",
 
